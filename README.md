@@ -80,6 +80,17 @@ other's artifacts without any path being typed twice.
 
 ## Palma
 
+Palma does not require `uv`. Prepare the environment once on a login node:
+
+```bash
+ml palma/2023b
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install -e '.[gpu]'
+```
+
+The submitted jobs activate this environment and run the steps with `python`.
+
 ```bash
 ./Scripts/Palma/submit.sh generate
 ./Scripts/Palma/submit.sh verify configs/palma.yaml

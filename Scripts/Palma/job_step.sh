@@ -32,9 +32,11 @@ if [ ! -f "$SCRIPT_PATH" ]; then
 fi
 
 ml palma/2023b
+ml GCCcore/13.2.0
+ml Python/3.11.5
 ml CUDA/12.4.0
 
-# One environment for the whole project, created with `uv sync --extra gpu`.
+# Use the environment prepared on the login node.
 source "$REPO_ROOT/.venv/bin/activate"
 
 # Caches and offline mode are environment, not configuration: the config only
