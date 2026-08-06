@@ -1,0 +1,17 @@
+# Palma (WWU HPC) overrides.
+#
+#   sbatch Scripts/palma/job_generate.sh          # uses this by default
+#   python Scripts/verify.py --config configs/palma.yaml
+#
+# paths.output_root already resolves to $WORK/thesisOutput, which is what the
+# cluster wants, so nothing here touches paths. HF cache location and offline
+# mode are environment, not configuration - the job scripts export HF_HOME,
+# HF_HUB_CACHE and HF_HUB_OFFLINE.
+extends: default.yaml
+
+circuit_trace:
+  # A 4090 (24 GB) needs the smaller graph and CPU offload; on an H200 you can
+  # raise these back to the defaults and set offload: none.
+  batch_size: 128
+  max_feature_nodes: 4096
+  offload: cpu

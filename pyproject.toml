@@ -1,0 +1,70 @@
+[project]
+name = "tracing-hallucination"
+version = "0.1.0"
+description = "Tracing hallucinations in RAG answers: generation, LLM-judge verification, and circuit attribution."
+readme = "README.md"
+# 3.11 is the floor because Palma's toolchain python is older than the local one.
+# The code itself needs >=3.10 (PEP 604 unions, Literal, dict[str, Any]).
+requires-python = ">=3.11"
+
+# The light stack: everything that runs on a laptop or a login node.
+dependencies = [
+    "pydantic>=2.7",
+    "pyyaml>=6.0",
+    "datasets>=3.0",
+    "google-genai>=1.0",   # verify.py, gemini backend
+    "openai>=1.40",        # verify.py, openai-compatible backend (uni gateway)
+    "requests>=2.31",      # annotate_neuronpedia.py
+]
+
+[project.optional-dependencies]
+# The GPU stack: only needed on a compute node (generate, circuit trace,
+# logit inspection, tokenizer-based token annotation).
+#   uv sync --extra gpu
+gpu = [
+    "torch>=2.4",
+    # A fixed point, not a floor. circuit-tracer pins transformers<=4.57.3 and
+    # transformer-lens 2.x needs >=4.57, so 4.57.3 is the only version the three
+    # of them agree on - and a bare floor here would silently float to 5.x the
+    # moment circuit-tracer relaxes its pin. Raising this means dropping
+    # circuit-tracer, since transformer-lens 3.x wants transformers>=5.9.
+    "transformers==4.57.3",
+    "accelerate>=0.33",
+    "huggingface-hub>=0.24",
+    "transformer-lens>=2.0",
+    "circuit-tracer>=0.4",
+]
+dev = [
+    "pytest>=8.0",
+    "ruff>=0.6",
+]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+# Scripts/ is installed as an importable package so `from Scripts.common.config
+# import load_config` resolves the same way from a step script, from tests, and
+# from a Palma job - no sys.path juggling and no importlib.util loading by path.
+[tool.setuptools]
+packages = ["Scripts", "Scripts.common", "Scripts.verifier"]
+
+# To develop against a local circuit-tracer checkout instead of the PyPI
+# release, uncomment and point at your clone. Keep it commented on Palma.
+# [tool.uv.sources]
+# circuit-tracer = { path = "C:/Users/finnw/Bachelorarbeit/circuit-tracer", editable = true }
+
+[tool.uv]
+# Install the project itself in editable mode on `uv sync`.
+package = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]

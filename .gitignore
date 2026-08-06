@@ -1,0 +1,25 @@
+.DS_Store
+
+# Notes are kept out of the repo, but the project's own docs are not.
+*.md
+!README.md
+!CLAUDE.md
+
+__pycache__/
+*.pyc
+
+.venv/
+.env
+
+# generated graph artifacts (too large for GitHub)
+output/*/graphs/
+output/*/graph_files/
+
+# LaTeX build artifacts
+*.aux
+*.fls
+*.fdb_latexmk
+*.log
+*.out
+*.synctex.gz
+*.toc
