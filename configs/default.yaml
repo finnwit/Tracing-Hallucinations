@@ -1,0 +1,130 @@
+# Default pipeline configuration.
+#
+# Every knob that used to be a command-line flag lives here. A step reads it with
+#   load_config()
+#
+# Unknown keys are rejected on load, so a typo fails immediately instead of
+# silently running with the default.
+
+# Names the run and therefore the output folder: <output_root>/<run_name>/...
+# Change it whenever something that affects the artifacts changes (model,
+# verifier, prompt version) so runs never overwrite each other.
+run_name: qwen3-4b
+
+paths:
+  # Palma writes everything under $WORK/thesisOutput. ${WORK} is expanded at
+  # load time; if the variable is unset (e.g. on the laptop) output_root falls
+  # back to output_root_fallback, resolved relative to the repo root.
+  output_root: "${WORK}/thesisOutput"
+  output_root_fallback: output
+
+dataset:
+  name: F4biian/RAGognize
+  split: train
+
+model:
+  # The model under study. Used for generation, for the tokenizer that must
+  # match generated_text, for attribution, and for logit inspection.
+  name: Qwen/Qwen3-4B
+  dtype: bfloat16  # bfloat16 | float16 | float32 - float16 on pre-Ampere GPUs
+  transcoder_set: mwhanna/qwen3-4b-transcoders
+
+# Key inside responses{} to read. null = use the first key found in the record,
+# which is what you want as long as one file holds one generating model.
+model_key: null
+
+# --- step 1: generate ----------------------------------------------------------
+generate:
+  max_new_tokens: 192
+  # null = the run layout decides (see Scripts/common/paths.py). Set a path to
+  # read or write somewhere else, e.g. to reuse an older file.
+  output_path: null
+
+# --- step 2: LLM-judge verification -------------------------------------------
+# Neither the definition of "hallucinated" nor its prompt version is
+# configurable: both live in Scripts/verifier/taxonomy.py next to the logic they
+# describe, because records judged under different versions must never land in
+# one file. The judge grades groundedness against the CONTEXT the model was
+# shown, split into intrinsic and extrinsic, so it needs only documents_str -
+# no chunk backfill, no answerability.
+verify:
+  pipeline_path: ../Tracing-Hallucination/output/01-Qwen3-4B-chunks.jsonl
+  output_path: null
+  backend: gemini          # gemini | openai (any OpenAI-compatible endpoint)
+  model: gemini-3-flash-preview
+  base_url: null           # required for backend: openai
+  api_key_env: GEMINI_API_KEY
+  # Restrict the run to the (user_prompt_index, answerable) pairs in this JSONL
+  # - point it at the human annotations to re-score a changed prompt on the
+  # benchmark before paying for the full sweep.
+  only_from: null
+  limit: 50              # verify at most N records this run
+  workers: 20
+  save_interval: 20
+
+# --- step 3: token-level labels -----------------------------------------------
+annotate_tokens:
+  pipeline_path: null
+  output_path: null
+
+# --- step 4: circuit attribution ----------------------------------------------
+circuit_trace:
+  pipeline_path: null
+  output_dir: null
+  # Which example to attribute. Set both in the config used for the run.
+  user_prompt_index: null
+  answerable: null
+  # Shift the aligned target token. Use 1 when the hallucinated span shares a
+  # leading token with the grounded answer ("15" vs "1") to target the
+  # divergent second digit.
+  target_token_offset: 0
+  inspect_only: false      # print token alignment and exit, no model load
+  batch_size: 256
+  max_feature_nodes: 8192
+  node_threshold: 0.8
+  edge_threshold: 0.98
+  offload: cpu             # cpu | disk | none - none is fastest, needs most VRAM
+  # Attribute logit(hallucinated) - logit(golden) instead of the plain
+  # hallucinated-token logit. Requires golden_word.
+  contrastive: false
+  golden_word: null
+
+# --- analysis: next-token distribution at the hallucinated slot -----------------
+inspect_logits:
+  pipeline_path: null
+  input_path: null
+  output_path: null
+  user_prompt_index: null
+  answerable: null
+  top_k: 10
+  # Greedily continue this many tokens after each top-k candidate so the
+  # alternative continuations are readable. 0 disables.
+  continue_tokens: 15
+  # Sweep every record with a locatable hallucination span instead of a single
+  # example.
+  whole_dataset_hallu: false
+  save_interval: 5
+
+# --- analysis: build the human benchmark ---------------------------------------
+annotate_human:
+  verified_path: null
+  output_path: null
+  # Pipeline JSONL carrying necessary_chunk, joined onto the sample so the gold
+  # passage can be displayed. null = this run's generate output. Point it at an
+  # older file when the strata come from a verified file whose records predate
+  # necessary_chunk.
+  chunks_path: null
+  n_positive: 100
+  n_negative: 100
+  # Defines which records are in the benchmark. Never change it for an existing
+  # benchmark.
+  seed: 20260731
+  plan_only: false
+
+# --- analysis: score the judge against the human benchmark ---------------------
+score_judge:
+  annotations_path: null
+  verified_path: null
+  bootstrap: 10000
+  # Matches the sampling seed so a figure quoted in the thesis reproduces exactly.
+  bootstrap_seed: 20260731
