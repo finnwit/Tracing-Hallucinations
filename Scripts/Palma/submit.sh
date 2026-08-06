@@ -11,7 +11,7 @@
 # Resources live here rather than in #SBATCH lines because they depend on the
 # step, and because Slurm does not expand $WORK inside #SBATCH directives - the
 # log path has to be built here to land under $WORK/thesisOutput.
-
+# This script was written by Claude Sonnet 4.6 (Large language model) Anthropic. (2026). https://claude.ai
 set -euo pipefail
 
 STEP="${1:?usage: submit.sh <step> [config] [step args...]}"

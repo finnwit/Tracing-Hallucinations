@@ -8,6 +8,13 @@ from Scripts.verifier.sections import Section, numbered
 
 NAME = "closed_domain"
 VERSION = "v1"
+SPAN_CATEGORIES = (
+    "evident_conflict",
+    "subtle_conflict",
+    "evident_baseless_info",
+    "subtle_baseless_info",
+)
+SPAN_REASONS = ("conflict", "fabricated")
 
 
 class QuoteCheck(NamedTuple):
@@ -80,7 +87,7 @@ def build_prompt(record: dict, sections: list[Section]) -> str:
     if not context:
         raise ValueError(f"record {record['user_prompt_index']} has no documents_str")
 
-    # Prompt written by Claude 5 Opus (Anthropic, 2026)
+    # Prompt written with Claude 5 Opus (Large language model), by Anthropic. (2026)  https://claude.ai
     # Taxonomy based on Niu et al. (2024, https://arxiv.org/abs/2401.00396)
     return (
         "You assess an AI ANSWER to a QUESTION, section by section.\n\n"

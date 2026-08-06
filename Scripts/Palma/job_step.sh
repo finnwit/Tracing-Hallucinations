@@ -12,6 +12,7 @@
 #
 #   STEP=generate sbatch --partition=gpu4090 --gres=gpu:1 --time=04:00:00 \
 #       Scripts/Palma/job_step.sh configs/palma.yaml
+# This script was written by Claude Sonnet 4.6 (Large language model) Anthropic. (2026). https://claude.ai
 
 #SBATCH --nodes=1
 #SBATCH --ntasks-per-node=1
@@ -31,6 +32,10 @@ if [ ! -f "$SCRIPT_PATH" ]; then
   exit 1
 fi
 
+# Slurm exports the submission shell's environment. Reload the toolchain from a
+# clean state on the compute node so Python does not inherit incompatible
+# login-node libraries (which otherwise surface as SIGILL/exit 132).
+module purge
 ml palma/2023b
 ml GCCcore/13.2.0
 ml Python/3.11.5
@@ -54,7 +59,7 @@ fi
 
 cd "$REPO_ROOT"
 
-CMD=(python "$SCRIPT_PATH" --config "$CONFIG" "$@")
+CMD=(python -X faulthandler -u "$SCRIPT_PATH" --config "$CONFIG" "$@")
 printf 'Running:'
 printf ' %q' "${CMD[@]}"
 printf '\n'

@@ -38,8 +38,9 @@ reweight back to population rates.
 
 Annotations are appended after every record, so the session is resumable: stop
 with 'q' and re-run the same command to continue where you left off.
-"""
 
+Written by Claude Opus 5 (Anthropic 2026, https://www.anthropic.com/news/claude-opus-5)
+"""
 from __future__ import annotations
 
 import random
