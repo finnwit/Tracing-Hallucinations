@@ -7,7 +7,7 @@
 
 from __future__ import annotations
 
-import json
+import copy
 from typing import Any
 
 from Scripts.common.config import config_from_cli
@@ -19,30 +19,8 @@ EOT_SUFFIX = "<|im_end|>"
 CATEGORIES = taxonomy.SPAN_CATEGORIES
 
 
-def exact_spans(response: dict, text: str) -> list[dict]:
-    all_spans = response.get("hallucination_spans") or []
-    spans = []
-    for span in all_spans:
-        if not span.get("span_found"):
-            continue
-
-        category = span.get("category")
-        if category not in CATEGORIES:
-            raise ValueError(f"unknown span category: {category!r}")
-
-        start = span.get("start")
-        end = span.get("end")
-        if not 0 <= start < end <= len(text):
-            raise ValueError(
-                f"span [{start}, {end}) is outside a {len(text)}-character answer"
-            )
-        if text[start:end] != span.get("text"):
-            raise ValueError(
-                f"span text does not match generated_text at [{start}, {end})"
-            )
-        spans.append(span)
-
-    return spans
+def exact_spans(response: dict) -> list[dict]:
+    return [span for span in response["hallucination_spans"] or [] if span["span_found"]]
 
 
 def label_tokens(
@@ -80,40 +58,30 @@ def annotate_record(
     tokenizer: Any,
 ) -> dict | None:
 
-    text = response.get("generated_text") or ""
+    text = response["generated_text"]
     if text.endswith(EOT_SUFFIX):
         text = text[: -len(EOT_SUFFIX)]
 
-    spans = exact_spans(response, text)
+    spans = exact_spans(response)
     hallucinated = bool(response["hallucinated"])
     if hallucinated and not spans:
         return None
 
     token_data = label_tokens(tokenizer, text, spans)
-    answerable = "answerable" if record.get("answerable") else "unanswerable"
 
     if hallucinated:
         verdict = "hallucinated"
-    elif response.get("clueless"):
+    elif response["clueless"]:
         verdict = "clueless"
     else:
         verdict = "grounded"
 
-    result = {
-        "example_id": (
-            f"{record.get('split', 'train')}-"
-            f"{record['user_prompt_index']}-{answerable}"
-        ),
-        "dataset": record.get("dataset"),
-        "split": record.get("split", "train"),
-        "user_prompt_index": record.get("user_prompt_index"),
-        "answerable": bool(record.get("answerable")),
-        "model_key": model_key,
-        "verifier_model": response.get("verifier_model"),
-        "verifier_taxonomy": response.get("verifier_taxonomy"),
-        "verifier_prompt_version": response.get("verifier_prompt_version"),
+    # Keep the record exactly as it came in - including every other model's
+    # response and every field the verifier stage attached - and just hang
+    # this stage's output off the model's response under "annotate_tokens".
+    result = copy.deepcopy(record)
+    result["responses"][model_key]["annotate_tokens"] = {
         "verdict": verdict,
-        "clueless": bool(response.get("clueless")),
         "generated_text": text,
         "spans": spans,
         **token_data,
@@ -149,10 +117,10 @@ def main() -> None:
     output = []
 
     for record in records:
-        response = (record.get("responses") or {}).get(model_key)
-        if response is None or response.get("hallucinated") is None:
+        response = record["responses"].get(model_key)
+        if response is None or response["hallucinated"] is None:
             continue
-        if response.get("label_undecidable"):
+        if response["label_undecidable"]:
             continue
 
         annotated = annotate_record(record, response, model_key, tokenizer)
