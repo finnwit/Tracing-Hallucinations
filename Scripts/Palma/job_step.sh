@@ -4,11 +4,9 @@
 # Submit it through submit.sh, which picks the resources for the step and routes
 # the Slurm logs into $WORK/thesisOutput/logs:
 #
-#   ./Scripts/Palma/submit.sh verify configs/palma.yaml -o verify.limit=20
+#   ./Scripts/Palma/submit.sh verify configs/palma.yaml
 #
-# Everything after the config is forwarded to the step, so config overrides work
-# the same as they do locally. Direct sbatch also works if you name the
-# resources yourself:
+# Direct sbatch also works if you name the resources yourself:
 #
 #   STEP=generate sbatch --partition=gpu4090 --gres=gpu:1 --time=04:00:00 \
 #       Scripts/Palma/job_step.sh configs/palma.yaml

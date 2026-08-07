@@ -28,7 +28,7 @@ model:
   name: Qwen/Qwen3-4B
   dtype: bfloat16  # bfloat16 | float16 | float32 - float16 on pre-Ampere GPUs
   transcoder_set: mwhanna/qwen3-4b-transcoders
-
+  backend: transformerlens
 # Key inside responses{} to read. null = use the first key found in the record,
 # which is what you want as long as one file holds one generating model.
 model_key: null
@@ -68,7 +68,7 @@ annotate_tokens:
   output_path: null
 
 # --- step 4: circuit attribution ----------------------------------------------
-circuit_trace:
+circuit_tracing:
   pipeline_path: null
   output_dir: null
   # Which example to attribute. Set both in the config used for the run.
@@ -80,12 +80,20 @@ circuit_trace:
   target_token_offset: 0
   inspect_only: false      # print token alignment and exit, no model load
   batch_size: 256
+  # Limits features that receive backward attribution. activations.jsonl still
+  # contains every nonzero sparse activation found during the forward pass.
   max_feature_nodes: 8192
+  # Applied only to the portable nodes/features/edges JSONL exports. graph.pt
+  # remains the complete native attribution graph.
   node_threshold: 0.8
   edge_threshold: 0.98
   offload: cpu             # cpu | disk | none - none is fastest, needs most VRAM
+  # prune_graph creates several dense N x N copies. CPU is slower but leaves
+  # GPU memory free after attribution; use cuda only when the preflight fits.
+  prune_device: cpu        # cpu | cuda | auto
   # Attribute logit(hallucinated) - logit(golden) instead of the plain
-  # hallucinated-token logit. Requires golden_word.
+  # hallucinated-token logit. Requires golden_word, which must tokenize to the
+  # single competing next token at the attributed slot.
   contrastive: false
   golden_word: null
 
@@ -107,13 +115,10 @@ inspect_logits:
 
 # --- analysis: build the human benchmark ---------------------------------------
 annotate_human:
+  # null = this run's step-2 output defines the strata, and the annotations land
+  # in <run>/benchmark/human-annotations.jsonl.
   verified_path: null
   output_path: null
-  # Pipeline JSONL carrying necessary_chunk, joined onto the sample so the gold
-  # passage can be displayed. null = this run's generate output. Point it at an
-  # older file when the strata come from a verified file whose records predate
-  # necessary_chunk.
-  chunks_path: null
   n_positive: 100
   n_negative: 100
   # Defines which records are in the benchmark. Never change it for an existing

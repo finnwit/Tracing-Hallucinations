@@ -1,12 +1,11 @@
 #!/bin/bash
 # Submit one pipeline step to Slurm with resources that suit it.
 #
-#   ./Scripts/Palma/submit.sh <step> [config] [step args...]
+#   ./Scripts/Palma/submit.sh <step> [config]
 #
 #   ./Scripts/Palma/submit.sh generate
-#   ./Scripts/Palma/submit.sh verify configs/palma.yaml -o verify.limit=20
-#   ./Scripts/Palma/submit.sh circuit_trace configs/palma.yaml \
-#       -o circuit_trace.user_prompt_index=1237 -o circuit_trace.answerable=true
+#   ./Scripts/Palma/submit.sh verify configs/palma.yaml
+#   ./Scripts/Palma/submit.sh circuit_trace configs/trace-example.yaml
 #
 # Resources live here rather than in #SBATCH lines because they depend on the
 # step, and because Slurm does not expand $WORK inside #SBATCH directives - the
@@ -26,7 +25,7 @@ mkdir -p "$LOG_DIR"
 # attribution is the memory-hungry one.
 case "$STEP" in
   generate)        RES=(--partition=gpu4090 --gres=gpu:1 --mem=32G --time=04:00:00 --cpus-per-task=4) ;;
-  circuit_trace)   RES=(--partition=gpuh200 --gres=gpu:1 --mem=64G --time=04:00:00 --cpus-per-task=4) ;;
+  circuit_trace)   RES=(--partition=gpuh200 --gres=gpu:1 --mem=64G --time=10:00:00 --cpus-per-task=4) ;;
   inspect_logits)  RES=(--partition=gpu3090 --gres=gpu:1 --mem=32G --time=00:30:00 --cpus-per-task=4) ;;
   annotate_tokens) RES=(--partition=normal --mem=16G --time=01:00:00 --cpus-per-task=2) ;;
   verify|score_judge)

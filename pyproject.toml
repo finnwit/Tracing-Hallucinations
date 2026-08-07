@@ -32,7 +32,9 @@ gpu = [
     "accelerate>=0.33",
     "huggingface-hub>=0.24",
     "transformer-lens>=2.0",
-    "circuit-tracer>=0.4",
+    # The portable exporter relies on the v0.5 Graph tensor layout. Pin this
+    # because Palma's pip-based setup does not consume uv.lock.
+    "circuit-tracer==0.5.0",
 ]
 dev = [
     "pytest>=8.0",
