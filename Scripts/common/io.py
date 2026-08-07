@@ -35,6 +35,17 @@ def read_jsonl(path: Path) -> list[dict]:
     return list(iter_jsonl(path))
 
 
+def read_index(path: Path, promt_index: int, answerable: bool):
+    with path.open(encoding="utf-8") as f:
+        for line in f:
+            line.strip()
+            record = json.loads(line)
+            if(record.get("user_prompt_index") == promt_index and bool(record.get("answerable")) is answerable):
+                return record
+    raise ValueError(f"No corresponding record found in {path}")
+
+
+
 def write_jsonl(path: Path, records: Iterable[dict], atomic: bool = True) -> None:
     """Write records, replacing the file. Atomic unless told otherwise."""
     path.parent.mkdir(parents=True, exist_ok=True)
