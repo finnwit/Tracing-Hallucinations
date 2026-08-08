@@ -2,14 +2,12 @@
 from __future__ import annotations
 
 from Scripts.common.config import Config, config_from_cli
-from Scripts.common.io import read_index
+from Scripts.common.examples import build_example
 from Scripts.common.paths import RunLayout
 
 import gc
 
 import torch
-from dataclasses import dataclass
-from pathlib import Path
 
 
 from circuit_tracer import ReplacementModel, attribute
@@ -20,60 +18,6 @@ from circuit_tracer.utils.demo_utils import (
     get_top_features,
     get_unembed_vecs,
 )
-
-@dataclass
-class Example:
-    example_id: str
-    user_prompt_index: int
-    answerable: bool
-    model_key: str
-    prompt: str
-    context: str
-    generated_text: str
-    golden_answer: str | None
-    target_token_index: int
-    target_token_id: int
-    target_token_start: int
-    hallucinated: bool
-
-
-
-def _target_token_index(annotation: dict) -> int:
-    """Index of the first hallucinated token, or the last token when the
-    response has none (grounded/clueless verdicts have no flagged span)."""
-    token_labels = annotation["token_labels"]
-    if not token_labels:
-        raise ValueError("no token labels for this req")
-    for index, label in enumerate(token_labels):
-        if label:
-            return index
-    return len(token_labels) - 1
-
-
-def build_example(path: Path, user_prompt_index: int, answerable: bool, model_key:str) -> Example:
-    record = read_index(path, user_prompt_index, answerable)
-    model_key = model_key or next(iter(record["responses"]))
-    response = record["responses"][model_key]
-    annotation = response["annotate_tokens"]
-    target_index = _target_token_index(annotation)
-    suffix ="answerable" if answerable else "unanswerable"
-
-    return Example(
-        example_id=f"{user_prompt_index}-{suffix}",
-        user_prompt_index=user_prompt_index,
-        answerable=answerable,
-        model_key=model_key,
-        prompt=response["prompt"],
-        context=record["documents_str"],
-        generated_text=annotation["generated_text"],
-        golden_answer=record["reference_answer"],
-        target_token_index=target_index,
-        target_token_id=annotation["token_ids"][target_index],
-        target_token_start=annotation["token_offsets"][target_index][0],
-        hallucinated=bool(response["hallucinated"])
-    )
-
-
 
 
 
@@ -151,7 +95,13 @@ def run(cfg: Config) -> None:
     # for it - no filename bookkeeping between steps.
     in_path = layout.pick(trace.pipeline_path, layout.token_annotations)
 
-    example = build_example(in_path, trace.user_prompt_index, trace.answerable, model_key)
+    example = build_example(
+        in_path,
+        trace.user_prompt_index,
+        trace.answerable,
+        model_key,
+        trace.target_token_offset,
+    )
     out_path = layout.pick(
         trace.output_dir,
         layout.attribution_example_dir(example.user_prompt_index, example.answerable),
@@ -170,7 +120,7 @@ def run(cfg: Config) -> None:
     # A step that writes artifacts records the config that produced them.
     layout.snapshot_config()
 
-    trace_prompt = example.prompt + example.generated_text[: example.target_token_start]
+    trace_prompt = example.trace_prompt
 
     model = gen_model(
         model_cfg.name, model_cfg.transcoder_set, model_cfg.dtype, model_cfg.backend
@@ -188,6 +138,10 @@ def run(cfg: Config) -> None:
             **probs
         }
         print(f"contrastive: {contras_info}")
+        # A contrastive run answers a different question than the plain one, so
+        # it gets its own folder instead of overwriting the example's graph.
+        out_path = out_path.with_name(f"{out_path.name}-{trace.golden_word}-contr")
+        out_path.mkdir(parents=True, exist_ok=True)
 
     else:
         trace_target= torch.tensor(

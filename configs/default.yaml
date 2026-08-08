@@ -74,11 +74,11 @@ circuit_tracing:
   # Which example to attribute. Set both in the config used for the run.
   user_prompt_index: null
   answerable: null
-  # Shift the aligned target token. Use 1 when the hallucinated span shares a
-  # leading token with the grounded answer ("15" vs "1") to target the
-  # divergent second digit.
+  # Shift the target token forward. The judge tends to open a span before the
+  # token that actually diverges, e.g. on a shared prefix ("15" vs "1") where
+  # the first flagged token is still grounded. Find the right value by running
+  # inspect_logits.py at the same offset.
   target_token_offset: 0
-  inspect_only: false      # print token alignment and exit, no model load
   batch_size: 256
   # Limits features that receive backward attribution. activations.jsonl still
   # contains every nonzero sparse activation found during the forward pass.
@@ -88,9 +88,6 @@ circuit_tracing:
   node_threshold: 0.8
   edge_threshold: 0.98
   offload: cpu             # cpu | disk | none - none is fastest, needs most VRAM
-  # prune_graph creates several dense N x N copies. CPU is slower but leaves
-  # GPU memory free after attribution; use cuda only when the preflight fits.
-  prune_device: cpu        # cpu | cuda | auto
   # Attribute logit(hallucinated) - logit(golden) instead of the plain
   # hallucinated-token logit. Requires golden_word, which must tokenize to the
   # single competing next token at the attributed slot.
@@ -99,19 +96,15 @@ circuit_tracing:
 
 # --- analysis: next-token distribution at the hallucinated slot -----------------
 inspect_logits:
+  # null = this run's step-3 token annotations, the same file attribution reads.
   pipeline_path: null
-  input_path: null
-  output_path: null
+  # Which example to inspect.
   user_prompt_index: 555
   answerable: false
+  # Same shift as circuit_tracing.target_token_offset - keep the two equal, or
+  # the candidates printed here are not the ones attribution explains.
+  target_token_offset: 0
   top_k: 10
-  # Greedily continue this many tokens after each top-k candidate so the
-  # alternative continuations are readable. 0 disables.
-  continue_tokens: 15
-  # Sweep every record with a locatable hallucination span instead of a single
-  # example.
-  whole_dataset_hallu: false
-  save_interval: 5
 
 # --- analysis: build the human benchmark ---------------------------------------
 annotate_human:
