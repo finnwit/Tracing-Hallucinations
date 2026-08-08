@@ -5,7 +5,7 @@
 #
 #   ./Scripts/Palma/submit.sh generate
 #   ./Scripts/Palma/submit.sh verify configs/palma.yaml
-#   ./Scripts/Palma/submit.sh circuit_trace configs/trace-example.yaml
+#   ./Scripts/Palma/submit.sh circuit_tracing configs/trace-example.yaml
 #
 # Resources live here rather than in #SBATCH lines because they depend on the
 # step, and because Slurm does not expand $WORK inside #SBATCH directives - the
@@ -25,7 +25,9 @@ mkdir -p "$LOG_DIR"
 # attribution is the memory-hungry one.
 case "$STEP" in
   generate)        RES=(--partition=gpu4090 --gres=gpu:1 --mem=32G --time=04:00:00 --cpus-per-task=4) ;;
-  circuit_trace)   RES=(--partition=gpuh200 --gres=gpu:1 --mem=64G --time=10:00:00 --cpus-per-task=4) ;;
+  # The arm must be spelled exactly like the step, i.e. Scripts/<step>.py: a
+  # mismatch falls through to the CPU-only default instead of failing.
+  circuit_tracing) RES=(--partition=gpuh200 --gres=gpu:1 --mem=144G --time=10:00:00 --cpus-per-task=4) ;;
   inspect_logits)  RES=(--partition=gpu3090 --gres=gpu:1 --mem=32G --time=00:30:00 --cpus-per-task=4) ;;
   annotate_tokens) RES=(--partition=normal --mem=16G --time=01:00:00 --cpus-per-task=2) ;;
   verify|score_judge)

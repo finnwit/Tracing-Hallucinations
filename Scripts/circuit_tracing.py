@@ -158,12 +158,14 @@ def run(cfg: Config) -> None:
     )
     out_path.mkdir(parents=True, exist_ok=True)
 
-    print(f"run:    {cfg.circuit_tracing}")
-    print(f"root:   {layout.root}")
-    print(f"config: {cfg.source_config}")
-    print(f"model:  {cfg.model.name} ({cfg.model.dtype})")
-    print(f"in:     {in_path}")
-    print(f"out:    {out_path}")
+    # Print the resolved values, not just the key names: a section that the
+    # config named wrong merges silently, and the first symptom is an OOM.
+    print(
+        f"run:    batch_size={trace.batch_size} "
+        f"max_feature_nodes={trace.max_feature_nodes} offload={trace.offload} "
+        f"contrastive={trace.contrastive}"
+    )
+
 
     # A step that writes artifacts records the config that produced them.
     layout.snapshot_config()

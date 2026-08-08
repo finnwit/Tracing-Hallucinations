@@ -9,9 +9,14 @@
 # HF_HUB_CACHE and HF_HUB_OFFLINE.
 extends: default.yaml
 
-circuit_trace:
-  # A 4090 (24 GB) needs the smaller graph and CPU offload; on an H200 you can
-  # raise these back to the defaults and set offload: none.
-  batch_size: 128
+circuit_tracing:
+  # batch_size replicates the prompt that many times in the attribution forward
+  # pass, and the autograd graph of every block is retained until phase 4 ends.
+  # The attention pattern dominates: batch_size * n_heads * seq^2 * 2 bytes PER
+  # LAYER. On an H200 with a ~950-token RAG prompt the default 256 exhausts 140
+  # GiB about nine blocks in; 32 peaks near 97 GiB. It is not a speed knob -
+  # total work is fixed at max_feature_nodes rows, batch_size only sets how many
+  # of them share one backward pass.
+  batch_size: 32
   max_feature_nodes: 4096
   offload: cpu
