@@ -17,6 +17,11 @@ circuit_tracing:
   # GiB about nine blocks in; 32 peaks near 97 GiB. It is not a speed knob -
   # total work is fixed at max_feature_nodes rows, batch_size only sets how many
   # of them share one backward pass.
-  batch_size: 32
-  max_feature_nodes: 4096
+  batch_size: 16
+  # max_feature_nodes sets the width of edge_matrix, which phase 4 copies onto
+  # the GPU once per (update_interval * batch_size) features: 8192 features cost
+  # 33.8 GB there and on the CPU. It trades against batch_size, not against
+  # runtime - total work is max_feature_nodes rows however they are batched.
+  # 16384 still fits but re-ranks 512 times over a 67.6 GB matrix; stop here.
+  max_feature_nodes: 8192
   offload: cpu
