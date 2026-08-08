@@ -72,13 +72,14 @@ circuit_tracing:
   pipeline_path: null
   output_dir: null
   # Which example to attribute. Set both in the config used for the run.
-  user_prompt_index: null
-  answerable: null
+  user_prompt_index: 555
+  answerable: false
   # Shift the target token forward. The judge tends to open a span before the
   # token that actually diverges, e.g. on a shared prefix ("15" vs "1") where
   # the first flagged token is still grounded. Find the right value by running
-  # inspect_logits.py at the same offset.
-  target_token_offset: 0
+  # inspect_logits.py at the same offset - and then set it here too, or the two
+  # steps describe different slots.
+  target_token_offset: 1
   batch_size: 256
   # Limits features that receive backward attribution. activations.jsonl still
   # contains every nonzero sparse activation found during the forward pass.
@@ -90,9 +91,12 @@ circuit_tracing:
   offload: cpu             # cpu | disk | none - none is fastest, needs most VRAM
   # Attribute logit(hallucinated) - logit(golden) instead of the plain
   # hallucinated-token logit. Requires golden_word, which must tokenize to the
-  # single competing next token at the attributed slot.
-  contrastive: false
-  golden_word: null
+  # single competing next token at the attributed slot - so it needs the leading
+  # space that the tokenizer puts on a mid-sentence word, and it must be QUOTED:
+  # unquoted YAML strips leading whitespace, and " Revolution" without its space
+  # is two tokens.
+  contrastive: true
+  golden_word: " Revolution"
 
 # --- analysis: next-token distribution at the hallucinated slot -----------------
 inspect_logits:
@@ -103,7 +107,10 @@ inspect_logits:
   answerable: false
   # Same shift as circuit_tracing.target_token_offset - keep the two equal, or
   # the candidates printed here are not the ones attribution explains.
-  target_token_offset: 0
+  # 555-unanswerable needs 1: the span opens on the grounded " Syrian" of
+  # "Syrian National Dialogue Conference", and " National" is where it diverges
+  # from the context's "Syrian Revolution Victory Conference".
+  target_token_offset: 1
   top_k: 10
 
 # --- analysis: build the human benchmark ---------------------------------------
