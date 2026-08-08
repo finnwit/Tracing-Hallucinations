@@ -133,3 +133,6 @@ score_judge:
   bootstrap: 10000
   # Matches the sampling seed so a figure quoted in the thesis reproduces exactly.
   bootstrap_seed: 20260731
+
+clerp_labels:
+  in_path: ./thesis-data/Thesis-data/qwen3-4b/04_circuit_trace/555-unanswerable/555-unanswerable.json
