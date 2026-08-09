@@ -125,6 +125,7 @@ def run(cfg: Config) -> None:
     model = gen_model(
         model_cfg.name, model_cfg.transcoder_set, model_cfg.dtype, model_cfg.backend
     )
+    tokenizer = model.tokenizer
 
     if example.hallucinated and trace.contrastive:
         target, probs, golden_token_id = build_custom_diff_target(
@@ -142,6 +143,13 @@ def run(cfg: Config) -> None:
         # it gets its own folder instead of overwriting the example's graph.
         out_path = out_path.with_name(f"{out_path.name}-{trace.golden_word}-contr")
         out_path.mkdir(parents=True, exist_ok=True)
+
+    elif trace.target:
+        encoded = tokenizer.encode(trace.target, add_special_tokens=False)
+        if len(encoded) != 1:
+            raise ValueError(f"trace.target {trace.target!r} tokenizes to {len(encoded)} tokens; expected 1.")
+        trace_target = torch.tensor([encoded[0]], dtype=torch.long)
+        out_path = out_path.with_name(f"{out_path.name}-to-{trace.target}")
 
     else:
         trace_target= torch.tensor(

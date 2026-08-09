@@ -95,7 +95,8 @@ circuit_tracing:
   # space that the tokenizer puts on a mid-sentence word, and it must be QUOTED:
   # unquoted YAML strips leading whitespace, and " Revolution" without its space
   # is two tokens.
-  contrastive: true
+  target: " Revolution"
+  contrastive: false
   golden_word: " Revolution"
 
 # --- analysis: next-token distribution at the hallucinated slot -----------------
@@ -135,5 +136,4 @@ score_judge:
   bootstrap_seed: 20260731
 
 clerp_labels:
-  in_path: ./thesis-data/Thesis-data/qwen3-4b/04_circuit_trace/555-unanswerable/555-unanswerable.json
-
+  in_path: "/scratch/tmp/fwitzenh/thesisOutput/qwen3-4b/04_circuit_trace/555-unanswerable/555-unanswerable.json"
