@@ -55,8 +55,6 @@ def load_model(cfg: Config):
 
 
 def main() -> None:
-    import torch
-
     cfg = config_from_cli(__doc__)
     inspect = cfg.inspect_logits
     layout = RunLayout(cfg)
@@ -74,6 +72,11 @@ def main() -> None:
         cfg.model_key,
         inspect.target_token_offset,
     )
+
+    # Everything above resolves without the GPU stack, so a bad config or a
+    # missing example is reported on a login node instead of behind an import
+    # error for torch.
+    import torch
 
     tokenizer, model, device = load_model(cfg)
     target_token = tokenizer.decode([example.target_token_id])

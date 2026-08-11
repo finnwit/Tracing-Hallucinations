@@ -1,0 +1,20 @@
+# ./Scripts/Palma/submit.sh inspect_logits configs/trace-1724-answerable.yaml
+# ./Scripts/Palma/submit.sh circuit_tracing configs/trace-1724-answerable.yaml
+#
+# 1724-answerable  HALLUCINATED, contrastive
+# target ' was' at offset 0; golden maybe will
+extends: palma.yaml
+
+circuit_tracing:
+  user_prompt_index: 1724
+  answerable: true
+  target_token_offset: 0
+  contrastive: true
+  golden_word: " ?"
+  target: null
+
+inspect_logits:
+  user_prompt_index: 1724
+  answerable: true
+  target_token_offset: 0
+  top_k: 10

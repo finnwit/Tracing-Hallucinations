@@ -1,0 +1,20 @@
+# ./Scripts/Palma/submit.sh inspect_logits configs/trace-1467-unanswerable.yaml
+# ./Scripts/Palma/submit.sh circuit_tracing configs/trace-1467-unanswerable.yaml
+#
+# 1467-unanswerable  HALLUCINATED, contrastive
+# target ' Dubai' at offset 15; golden maybe Abu
+extends: palma.yaml
+
+circuit_tracing:
+  user_prompt_index: 1467
+  answerable: false
+  target_token_offset: 15
+  contrastive: true
+  golden_word: " ?"
+  target: null
+
+inspect_logits:
+  user_prompt_index: 1467
+  answerable: false
+  target_token_offset: 15
+  top_k: 10

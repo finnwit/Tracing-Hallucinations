@@ -1,0 +1,10 @@
+# ./Scripts/Palma/submit.sh circuit_tracing configs/trace-1467-answerable.yaml
+
+extends: palma.yaml
+
+circuit_tracing:
+  user_prompt_index: 1467
+  answerable: true
+  target_token_offset: -27
+  contrastive: false
+  target: null

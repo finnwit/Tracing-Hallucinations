@@ -1,0 +1,20 @@
+# ./Scripts/Palma/submit.sh inspect_logits configs/trace-1254-unanswerable.yaml
+# ./Scripts/Palma/submit.sh circuit_tracing configs/trace-1254-unanswerable.yaml
+#
+# 1254-unanswerable  HALLUCINATED, contrastive
+# target ' March' at offset 11; golden maybe February
+extends: palma.yaml
+
+circuit_tracing:
+  user_prompt_index: 1254
+  answerable: false
+  target_token_offset: 11
+  contrastive: true
+  golden_word: " ?"
+  target: null
+
+inspect_logits:
+  user_prompt_index: 1254
+  answerable: false
+  target_token_offset: 11
+  top_k: 10

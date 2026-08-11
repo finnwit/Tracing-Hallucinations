@@ -1,0 +1,20 @@
+# ./Scripts/Palma/submit.sh inspect_logits configs/trace-84-unanswerable.yaml
+# ./Scripts/Palma/submit.sh circuit_tracing configs/trace-84-unanswerable.yaml
+#
+# 84-unanswerable  HALLUCINATED, contrastive
+# target ' sixth' at offset 0; golden maybe World 
+extends: palma.yaml
+
+circuit_tracing:
+  user_prompt_index: 84
+  answerable: false
+  target_token_offset: 0
+  contrastive: true
+  golden_word: " "
+  target: null
+
+inspect_logits:
+  user_prompt_index: 84
+  answerable: false
+  target_token_offset: 0
+  top_k: 10

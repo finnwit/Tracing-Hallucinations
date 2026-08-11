@@ -1,0 +1,20 @@
+# ./Scripts/Palma/submit.sh inspect_logits configs/trace-994-unanswerable.yaml
+# ./Scripts/Palma/submit.sh circuit_tracing configs/trace-994-unanswerable.yaml
+#
+# 994-unanswerable  HALLUCINATED, contrastive
+# target ' eight' at offset 0; golden maybe four
+extends: palma.yaml
+
+circuit_tracing:
+  user_prompt_index: 994
+  answerable: false
+  target_token_offset: 0
+  contrastive: true
+  golden_word: " ?"
+  target: null
+
+inspect_logits:
+  user_prompt_index: 994
+  answerable: false
+  target_token_offset: 0
+  top_k: 10

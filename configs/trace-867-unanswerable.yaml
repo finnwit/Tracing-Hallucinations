@@ -1,0 +1,11 @@
+# ./Scripts/Palma/submit.sh circuit_tracing configs/trace-867-unanswerable.yaml
+
+extends: palma.yaml
+
+circuit_tracing:
+  user_prompt_index: 867
+  answerable: false
+  target_token_offset: -57
+  contrastive: false
+  target: null
+
