@@ -2,7 +2,8 @@
 # ./Scripts/Palma/submit.sh circuit_tracing configs/trace-213-unanswerable.yaml
 #
 # 213-unanswerable  HALLUCINATED, contrastive
-# target ' doubles' at offset 1; golden maybe singles
+# target ' doubles' at offset 1 p=0.9914, rank 1
+# golden ' singles' p= 0.0086, rank 2
 extends: palma.yaml
 
 circuit_tracing:
@@ -10,7 +11,7 @@ circuit_tracing:
   answerable: false
   target_token_offset: 1
   contrastive: true
-  golden_word: " ?"
+  golden_word: " singles"
   target: null
 
 inspect_logits:
