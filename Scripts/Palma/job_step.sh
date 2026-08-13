@@ -48,12 +48,7 @@ export HF_TOKEN="${HF_TOKEN:-}"
 export HF_HOME="${HF_HOME:-$WORK/.cache/huggingface}"
 export HF_HUB_CACHE="${HF_HUB_CACHE:-$WORK/.cache/huggingface/hub}"
 export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
-# Compute nodes have no network. Set HF_OFFLINE=0 when submitting a step that
-# must stream the dataset from a node that does.
-if [ "${HF_OFFLINE:-1}" = "1" ]; then
-  export HF_HUB_OFFLINE=1
-  export TRANSFORMERS_OFFLINE=1
-fi
+
 
 cd "$REPO_ROOT"
 

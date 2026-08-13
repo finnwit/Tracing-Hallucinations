@@ -1,0 +1,9 @@
+exents: palma.yaml
+
+circuit_tracing:
+  user_prompt_index: 213
+  answerable: false
+  target_token_offset: 1
+  contrastive: false
+  golden_word: " singles"
+  target: " singles"
