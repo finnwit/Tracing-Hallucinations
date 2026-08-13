@@ -47,6 +47,7 @@ class LLM:
 
         for percentile in (0.5, 1.0):
             mlp = layers[int(max_layer_index * percentile)].mlp
+            # register hook in nn.Linear
             mlp.gate_proj.register_forward_hook(make_hook(mlp))
 
 

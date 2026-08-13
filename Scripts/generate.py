@@ -7,6 +7,7 @@ from Scripts.common.io import append_jsonl, existing_keys
 from Scripts.common.paths import RunLayout
 from Scripts.common.utils import sentence_split, cum_concat
 from Scripts.common.llm import LLM
+from tqdm import tqdm
 
 
 def stream_dataset(dataset: str, split: str):
@@ -80,6 +81,8 @@ def main() -> None:
     
     done = existing_keys(out_path)
 
+    pbar = tqdm(total=len(all_prompts), desc=str(llm))
+
 
     with out_path.open("a", encoding="utf-8") as file:
         for dataset_chunk in stream_dataset(cfg.dataset.name, cfg.dataset.split):
@@ -135,5 +138,10 @@ def main() -> None:
                 internal_states
             )
             append_jsonl(out_path, record, file)
+            pbar.update()
+        
+    # Stop process bar
+    pbar.refresh()
+    pbar.close()
 if __name__ == "__main__":
     main()
