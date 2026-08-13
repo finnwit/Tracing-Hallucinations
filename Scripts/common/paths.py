@@ -124,7 +124,7 @@ class RunLayout:
                 slugify(self.cfg.dataset.name),
                 slugify(self.cfg.dataset.split),
                 slugify(self.cfg.model.name),
-                slugify(str(self.cfg.generate.max_new_tokens ))
+                slugify(str(self.cfg.model.max_new_tokens ))
             )
         )
         return self.step_dir("01_generate") / f"records-{stem}.jsonl"
