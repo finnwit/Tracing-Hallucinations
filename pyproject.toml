@@ -15,6 +15,7 @@ dependencies = [
     "google-genai>=1.0",   # verify.py, gemini backend
     "openai>=1.40",        # verify.py, openai-compatible backend (uni gateway)
     "requests>=2.31",      # annotate_neuronpedia.py
+    "nltk>=3.10.3",
 ]
 
 [project.optional-dependencies]
@@ -70,3 +71,8 @@ target-version = "py311"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]
+
+[dependency-groups]
+dev = [
+    "nltk>=3.10.3",
+]

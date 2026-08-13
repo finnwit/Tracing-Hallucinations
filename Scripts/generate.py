@@ -5,53 +5,14 @@ from typing import Any
 from Scripts.common.config import config_from_cli
 from Scripts.common.io import append_jsonl, existing_keys
 from Scripts.common.paths import RunLayout
+from Scripts.common.utils import sentence_split, cum_concat
+from Scripts.common.llm import LLM
 
 
 def stream_dataset(dataset: str, split: str):
     from datasets import load_dataset
 
     return load_dataset(dataset, split=split, streaming=True)
-
-
-def load_model(model_name: str, dtype: str):
-    import torch
-    from transformers import AutoModelForCausalLM, AutoTokenizer
-
-    tokenizer = AutoTokenizer.from_pretrained(model_name)
-    model = AutoModelForCausalLM.from_pretrained(
-        model_name, torch_dtype=getattr(torch, dtype), device_map="auto"
-    )
-    model.eval()
-    return tokenizer, model
-
-
-def build_prompt(dataset_chunk: dict[str, Any], tokenizer) -> str:
-    return tokenizer.apply_chat_template(
-        dataset_chunk["rag_prompt"],
-        tokenize=False,
-        add_generation_prompt=True,
-        enable_thinking=False,
-    )
-
-
-def generate_text(prompt: str, max_new_tokens: int, model, tokenizer) -> str:
-    import torch
-
-    model_inputs = tokenizer(prompt, return_tensors="pt")
-    model_inputs = {k: v.to(model.device) for k, v in model_inputs.items()}
-
-    with torch.no_grad():
-        output_ids = model.generate(
-            **model_inputs,
-            max_new_tokens=max_new_tokens,
-            pad_token_id=tokenizer.pad_token_id,
-            eos_token_id=tokenizer.eos_token_id,
-            do_sample=False,
-        )
-
-    generated_ids = output_ids[0][model_inputs["input_ids"].shape[1] :]
-    return tokenizer.decode(generated_ids, skip_special_tokens=False)
-
 
 def build_output(
     dataset_data: dict[str, Any],
@@ -61,6 +22,7 @@ def build_output(
     max_new_tokens: int,
     dataset_name: str,
     split: str,
+    internal_states
 ) -> dict[str, Any]:
     details = dataset_data.get("details") or {}
     chunks = details.get("answerable_chunks") or []
@@ -97,6 +59,7 @@ def build_output(
                 "prompt": prompt,
                 "model_name": model_name,
                 "max_new_tokens": max_new_tokens,
+                "sentence_data": internal_states
             },
         },
     }
@@ -109,12 +72,14 @@ def main() -> None:
     cfg = config_from_cli()
     layout = RunLayout(cfg)
 
+    model = LLM(cfg)
+
     out_path = layout.pick(cfg.generate.output_path, layout.generated)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     layout.snapshot_config()
-    tokenizer, model = load_model(cfg.model.name, cfg.model.dtype)
-
+    
     done = existing_keys(out_path)
+
 
     with out_path.open("a", encoding="utf-8") as file:
         for dataset_chunk in stream_dataset(cfg.dataset.name, cfg.dataset.split):
@@ -126,21 +91,49 @@ def main() -> None:
             if key in done:
                 continue
 
-            prompt = build_prompt(dataset_chunk, tokenizer)
-            generated = generate_text(
-                prompt, cfg.generate.max_new_tokens, model, tokenizer
-            )
+            generated, prompt = model.generate_text(dataset_chunk["rag_prompt"])
+
+            # Upstream searches from 0 for every sentence, so a repeated sentence
+            # ("I don't know.", list boilerplate) resolves to its first occurrence
+            # and cum_concat then builds a truncated prefix. Search from a cursor.
+            # sentence_split strips and round-trips the enumeration placeholders,
+            # so a sentence is not guaranteed to be a literal substring; drop the
+            # ones that are not, from both lists, since cum_concat pairs them by
+            # position.
+            split_sentence = []
+            sentence_start_indices = []
+            cursor = 0
+            for sent in sentence_split(generated):
+                start = generated.find(sent, cursor)
+                if start < 0:
+                    continue
+                split_sentence.append(sent)
+                sentence_start_indices.append(start)
+                cursor = start + len(sent)
+
+            internal_states = []
+
+            cum_sentences = cum_concat(generated, split_sentence, sentence_start_indices)
+            try:
+                for sent_i in range(len(cum_sentences)):
+                    llm_output = cum_sentences[sent_i]
+
+                    internal_states.append({"target": None, "cum_sentence": llm_output, "internal_states": model.get_internal_states(dataset_chunk["rag_prompt"], llm_output)})
+
+            except RuntimeError as err:
+                continue
+            
+
             record = build_output(
                 dataset_chunk,
                 generated,
                 prompt,
                 cfg.model.name,
-                cfg.generate.max_new_tokens,
+                cfg.model.max_new_tokens,
                 cfg.dataset.name,
                 cfg.dataset.split,
+                internal_states
             )
             append_jsonl(out_path, record, file)
-
-
 if __name__ == "__main__":
     main()

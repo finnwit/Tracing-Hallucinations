@@ -29,13 +29,16 @@ model:
   dtype: bfloat16  # bfloat16 | float16 | float32 - float16 on pre-Ampere GPUs
   transcoder_set: mwhanna/qwen3-4b-transcoders
   backend: transformerlens
+  temperatur: 0
+  device_map: "auto"
+  max_new_tokens: 500
 # Key inside responses{} to read. null = use the first key found in the record,
 # which is what you want as long as one file holds one generating model.
 model_key: null
 
 # --- step 1: generate ----------------------------------------------------------
 generate:
-  max_new_tokens: 192
+
   # null = the run layout decides (see Scripts/common/paths.py). Set a path to
   # read or write somewhere else, e.g. to reuse an older file.
   output_path: null
