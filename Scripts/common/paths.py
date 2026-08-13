@@ -10,9 +10,12 @@ never has to reconstruct where a sibling step put its output:
         02_verify/verified-<verifier>-<prompt_version>.jsonl
         03_annotate_tokens/token-annotations.jsonl
         04_circuit_trace/<example>/        graph files per attributed example
+        05_internal_states/internal-states-<model>.npz
+                                          CEV/IAV per sentence, plus a
+                                          row-aligned -sentences.jsonl sidecar
+        06_classifier/results.json        classifier metrics per feature set
         benchmark/human-annotations.jsonl
         benchmark/score-judge.json
-        analysis/inspect-logits.json
         logs/                              Slurm .dat files
 
 <output_root> is $WORK/thesisOutput on Palma and ./output locally - see
@@ -121,6 +124,7 @@ class RunLayout:
                 slugify(self.cfg.dataset.name),
                 slugify(self.cfg.dataset.split),
                 slugify(self.cfg.model.name),
+                slugify(str(self.cfg.generate.max_new_tokens ))
             )
         )
         return self.step_dir("01_generate") / f"records-{stem}.jsonl"
@@ -164,16 +168,39 @@ class RunLayout:
         return path
 
     @property
+    def internal_states(self) -> Path:
+        """Step 5 output: one CEV/IAV row per sentence of every annotated response.
+
+        Named after the model for the same reason `generated` is: the vectors
+        are the internal states of one particular network, and a shared filename
+        would let a second model's states be read as if they were the first's.
+        """
+        return (
+            self.step_dir("05_internal_states")
+            / f"internal-states-{slugify(self.cfg.model.name)}.npz"
+        )
+
+    @staticmethod
+    def sentence_index(states_path: Path) -> Path:
+        """The row-aligned metadata sidecar of an internal-states file.
+
+        Derived from the .npz rather than resolved separately so that pointing
+        `internal_states.output_path` somewhere else moves both halves together;
+        row i of every array in the .npz is line i of this file.
+        """
+        return states_path.with_name(states_path.stem + "-sentences.jsonl")
+
+    @property
+    def classifier_results(self) -> Path:
+        return self.step_dir("06_classifier") / "results.json"
+
+    @property
     def human_annotations(self) -> Path:
         return self.step_dir("benchmark") / "human-annotations.jsonl"
 
     @property
     def judge_report(self) -> Path:
         return self.step_dir("benchmark") / "score-judge.json"
-
-    @property
-    def inspect_logits(self) -> Path:
-        return self.step_dir("analysis") / "inspect-logits.json"
 
     @property
     def logs(self) -> Path:

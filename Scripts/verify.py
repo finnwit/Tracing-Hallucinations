@@ -12,7 +12,8 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from Scripts.common.config import config_from_cli
 from Scripts.common.io import read_jsonl, record_key, resolve_model_key, write_jsonl
 from Scripts.common.paths import RunLayout
-from Scripts.verifier import backends, resume, taxonomy
+from Scripts.verifier import backends, resume
+from Scripts.verifier import taxonomy_ragognizer as taxonomy
 from Scripts.verifier.judge import judge_record
 
 REQUIRED = ("backend", "model", "api_key_env")

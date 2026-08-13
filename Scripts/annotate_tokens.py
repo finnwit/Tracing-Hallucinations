@@ -13,7 +13,7 @@ from typing import Any
 from Scripts.common.config import config_from_cli
 from Scripts.common.io import read_jsonl, resolve_model_key, write_jsonl
 from Scripts.common.paths import RunLayout
-from Scripts.verifier import taxonomy
+from Scripts.verifier import taxonomy_ragognizer as taxonomy
 
 EOT_SUFFIX = "<|im_end|>"
 CATEGORIES = taxonomy.SPAN_CATEGORIES

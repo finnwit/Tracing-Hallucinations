@@ -3,7 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from Scripts.common.io import read_jsonl, record_key
-from Scripts.verifier import taxonomy
+from Scripts.verifier import taxonomy_ragognizer as taxonomy
 
 
 def is_verified(response: dict) -> bool:

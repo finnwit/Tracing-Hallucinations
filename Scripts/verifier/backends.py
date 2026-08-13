@@ -25,7 +25,7 @@ def build_call_fn(
             temperature=0,
             service_tier="flex",
             max_output_tokens=32768,
-            thinking_config=types.ThinkingConfig(thinking_level="LOW"),
+            thinking_config=types.ThinkingConfig(thinking_level="MEDIUM"),
         )
 
         def call(prompt: str) -> str:

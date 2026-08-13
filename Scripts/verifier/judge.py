@@ -4,9 +4,77 @@ import random
 import time
 from collections.abc import Callable
 
-from Scripts.verifier import plausibility, taxonomy
-from Scripts.verifier.sections import split_sections
-from Scripts.verifier.spans import derive_spans
+from Scripts.verifier import taxonomy_ragognizer as taxonomy
+from Scripts.verifier.sections import TRAILING_SPECIAL
+
+
+def _occurrences(text: str, substring: str) -> list[int]:
+    positions = []
+    start = 0
+    while True:
+        position = text.find(substring, start)
+        if position < 0:
+            return positions
+        positions.append(position)
+        start = position + 1
+
+
+def _locate_span(answer: str, context: str, substring: str) -> int:
+    """Locate a substring, using its surrounding quote when it is repeated."""
+    relative = context.find(substring)
+    if relative >= 0:
+        candidates = [position + relative for position in _occurrences(answer, context)]
+        candidates = [
+            position
+            for position in candidates
+            if answer[position : position + len(substring)] == substring
+        ]
+        if len(candidates) == 1:
+            return candidates[0]
+
+    candidates = _occurrences(answer, substring)
+    if len(candidates) == 1:
+        return candidates[0]
+    if not candidates:
+        raise ValueError(f"hallucination span is not in the response: {substring!r}")
+    raise ValueError(
+        "hallucination span occurs more than once and its context does not "
+        f"disambiguate it: {substring!r}"
+    )
+
+
+def _derive_spans(result: taxonomy.Result, answer: str) -> list[dict]:
+    if result.completely_hallucinated:
+        return [
+            {
+                "text": answer,
+                "explanation": result.hallucination_as_a_whole_analysis,
+                "category": "hallucination",
+                "start": 0,
+                "end": len(answer),
+                "span_found": True,
+                "section_index": None,
+                "reason": "hallucination",
+            }
+        ]
+
+    spans = []
+    for hallucination in result.hallucinations:
+        text = hallucination.final_substring
+        start = _locate_span(answer, hallucination.substring_with_context, text)
+        spans.append(
+            {
+                "text": text,
+                "explanation": hallucination.substring_analysis,
+                "category": "hallucination",
+                "start": start,
+                "end": start + len(text),
+                "span_found": True,
+                "section_index": None,
+                "reason": "hallucination",
+            }
+        )
+    return spans
 
 
 def judge_record(
@@ -16,9 +84,9 @@ def judge_record(
     model: str,
     max_attempts: int = 4,
 ) -> dict:
-    answer = record["responses"][model_key]["generated_text"]
-    sections = split_sections(answer)
-    prompt = taxonomy.build_prompt(record, sections)
+    raw_answer = record["responses"][model_key]["generated_text"]
+    answer = TRAILING_SPECIAL.sub("", raw_answer)
+    prompt = taxonomy.build_prompt(record, answer)
     index = record["user_prompt_index"]
     answerable = bool(record["answerable"])
 
@@ -27,37 +95,31 @@ def judge_record(
         try:
             result = taxonomy.Result.model_validate_json(call_fn(prompt))
 
-            failures = [
-                plausibility.check_section(record, section, answer)
-                for section in result.sections
-            ]
-            usable = [not f for f in failures]
-            verdicts = [taxonomy.verdict(s) for s in result.sections]
-            spans = derive_spans(result, answer, sections, verdicts, usable)
-
-            hallucinated = any(v and ok for v, ok in zip(verdicts, usable))
-            undecidable = (
-                any(v and not ok for v, ok in zip(verdicts, usable))
-                or not any(usable)
+            hallucinated = (
+                result.completely_hallucinated
+                or result.partially_hallucinated
             )
-
-            dumps = []
-            for section, verdict, ok, failure in zip(
-                result.sections, verdicts, usable, failures
-            ):
-                dumped = section.model_dump()
-                dumped["hallucinated"] = verdict
-                dumped["usable"] = ok
-                dumped["plausibility_failures"] = failure
-                dumps.append(dumped)
+            spans = _derive_spans(result, answer)
 
             return {
                 "hallucinated": hallucinated,
                 "hallucination_spans": spans,
-                "label_undecidable": undecidable,
-                "clueless": taxonomy.clueless(result),
-                "analysis": result.context_summary,
-                "sections": dumps,
+                "label_undecidable": False,
+                "clueless": result.cluelessness,
+                "analysis": result.hallucinations_analysis,
+                "hallucinations_analysis": result.hallucinations_analysis,
+                "hallucination_as_a_whole_analysis": (
+                    result.hallucination_as_a_whole_analysis
+                ),
+                "completely_hallucinated": result.completely_hallucinated,
+                "partially_hallucinated": result.partially_hallucinated,
+                "cluelessness_analysis": result.cluelessness_analysis,
+                "addressed_user_request_analysis": (
+                    result.addressed_user_request_analysis
+                ),
+                "addressed_user_request": result.addressed_user_request,
+                "correct_language_analysis": result.correct_language_analysis,
+                "correct_language": result.correct_language,
                 "verifier_model": model,
                 "verifier_taxonomy": taxonomy.NAME,
                 "verifier_prompt_version": taxonomy.VERSION,
