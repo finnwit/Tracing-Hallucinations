@@ -5,18 +5,22 @@
 #
 #   ./Scripts/Palma/submit.sh generate
 #   ./Scripts/Palma/submit.sh verify configs/palma.yaml
+#   ./Scripts/Palma/submit.sh baseline/hallurag_clf_train configs/palma.yaml
 #   ./Scripts/Palma/submit.sh circuit_tracing configs/trace-example.yaml
 #
 # Resources live here rather than in #SBATCH lines because they depend on the
 # step, and because Slurm does not expand $WORK inside #SBATCH directives - the
 # log path has to be built here to land under $WORK/thesisOutput.
 # This script was written by Claude Sonnet 4.6 (Large language model) Anthropic. (2026). https://claude.ai
+# Additional review and maintenance by OpenAI Codex on 2026-08-15.
+# OpenAI. (2026). Codex [AI coding agent]. https://developers.openai.com/codex
 set -euo pipefail
 
 STEP="${1:?usage: submit.sh <step> [config] [step args...]}"
 shift
 CONFIG="${1:-configs/palma.yaml}"
 if [ $# -gt 0 ]; then shift; fi
+JOB_NAME="${STEP//\//-}"
 
 LOG_DIR="${WORK:?WORK is not set - are you on Palma?}/thesisOutput/logs"
 mkdir -p "$LOG_DIR"
@@ -24,7 +28,7 @@ mkdir -p "$LOG_DIR"
 # partition, gres, mem, time. Verification is API calls, so it wants no GPU;
 # attribution is the memory-hungry one.
 case "$STEP" in
-  generate)        RES=(--partition=gpu4090 --gres=gpu:1 --mem=32G --time=04:00:00 --cpus-per-task=4) ;;
+  generate|baseline/hallurag_clf_train) RES=(--partition=gpu4090 --gres=gpu:1 --mem=32G --time=08:00:00 --cpus-per-task=4) ;;
   # The arm must be spelled exactly like the step, i.e. Scripts/<step>.py: a
   # mismatch falls through to the CPU-only default instead of failing.
   circuit_tracing) RES=(--partition=gpuh200 --gres=gpu:1 --mem=144G --time=10:00:00 --cpus-per-task=4) ;;
@@ -37,7 +41,7 @@ esac
 
 set -x
 sbatch \
-  --job-name="$STEP" \
+  --job-name="$JOB_NAME" \
   --output="$LOG_DIR/%x-%j.out" \
   --error="$LOG_DIR/%x-%j.err" \
   --export=ALL,STEP="$STEP" \

@@ -9,11 +9,12 @@ from typing import Any, Dict, Tuple, List
 
 class LLM:
 
-    def __init__(self, config: Config):
+    def __init__(self, config: Config, only_tokenizer: bool = False):
         self.name = config.model.name
         self.dtype = config.model.dtype
         self.temperatur = config.model.temperatur
         self.device_map = config.model.device_map
+        self.only_tokenizer = only_tokenizer
         self.loaded= False
         self.load_model()
         self.max_new_tokens=config.model.max_new_tokens
@@ -24,15 +25,19 @@ class LLM:
         from transformers import AutoModelForCausalLM, AutoTokenizer
 
         tokenizer = AutoTokenizer.from_pretrained(self.name, device_map=self.device_map)
-        model = AutoModelForCausalLM.from_pretrained(
-            self.name, torch_dtype=getattr(torch, self.dtype), device_map=self.device_map
-        )
-        model.eval()
 
-        self.model= model
+        if not self.only_tokenizer:
+            model = AutoModelForCausalLM.from_pretrained(
+                self.name, torch_dtype=getattr(torch, self.dtype), device_map=self.device_map
+            )
+            model.eval()
+
+            self.model= model
+            self._register_activation_hooks()
+
         self.tokenizer = tokenizer
         self.loaded=True
-        self._register_activation_hooks()
+        
 
     def _register_activation_hooks(self) -> None:
         # add hooks to the mlp layers 0.5 and 1.0
@@ -54,7 +59,8 @@ class LLM:
     def unload(self) -> None:
         if self.loaded:
             self.loaded = False
-            del self.model
+            if not self.only_tokenizer:
+                del self.model
             del self.tokenizer
             torch.cuda.empty_cache()
 
@@ -66,6 +72,9 @@ class LLM:
             add_generation_prompt=True,
             enable_thinking=False,
         )
+
+    def tokenize(self, text:str):
+        return self.tokenizer(text,add_special_tokens=False,return_offsets_mapping=True)
 
     def generate_text(self, prompt) -> str:
 

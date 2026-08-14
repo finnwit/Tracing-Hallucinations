@@ -12,52 +12,42 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from Scripts.common.config import config_from_cli
 from Scripts.common.io import read_jsonl, record_key, write_jsonl
 from Scripts.common.paths import RunLayout
-from Scripts.common.utils import required_env, resolve_model_key
-from Scripts.verifier import backends, resume
+from Scripts.common.utils import required_env
+from Scripts.verifier import backends
 from Scripts.verifier import taxonomy_ragognizer as taxonomy
 from Scripts.verifier.judge import judge_record
 
-REQUIRED = ("backend", "model", "api_key_env")
+from tqdm import tqdm
 
 
 def main() -> None:
+    #config
     cfg = config_from_cli(__doc__)
-    layout = RunLayout(cfg)
     verify = cfg.verify
-
-    missing = [key for key in REQUIRED if not verify.get(key)]
-    if missing:
-        raise SystemExit(f"not set in config: {', '.join('verify.' + k for k in missing)}")
-
     model = verify.model
-    key = required_env(verify.api_key_env)
 
+    # paths
+    layout = RunLayout(cfg)
     pipeline_path = layout.pick(verify.pipeline_path, layout.generated)
-    output_path = layout.pick(
-        verify.output_path, layout.verified(model, taxonomy.NAME, taxonomy.VERSION)
-    )
+    output_path = layout.pick(verify.output_path, layout.verified(model, taxonomy.NAME, taxonomy.VERSION))
 
-    records = read_jsonl(pipeline_path)
+    # check if samples are already verified
+    source_path = output_path if output_path.exists() else pipeline_path
+    records = read_jsonl(source_path)
     if not records:
-        raise SystemExit(f"no records in {pipeline_path}")
+        raise SystemExit(f"no records in {source_path}")
 
-    model_key = resolve_model_key(records, cfg.get("model_key"))
-    records = resume.merge_previous(records, output_path, model_key)
-
-    unverified = [
-        record
-        for record in records
-        if model_key in record.get("responses", {})
-        and not resume.is_verified(record["responses"][model_key])
-    ]
+    # The key generate.py wrote the responses under.
+    model_key = cfg.model.name.split("/")[1]
+    unverified = [ record for record in records if model_key in record.get("responses", {}) and record["responses"][model_key].get("hallucinated") is None]
 
     if verify.only_from is not None:
         only_from = layout.pick(verify.only_from, layout.human_annotations)
         wanted = {record_key(r) for r in read_jsonl(only_from)}
         unverified = [r for r in unverified if record_key(r) in wanted]
         print(f"only_from {only_from}: {len(wanted)} keys")
-    if verify.limit is not None:
-        unverified = unverified[: verify.limit]
+
+    unverified = unverified[: verify.limit]
 
     total = len(unverified)
     print(
@@ -65,13 +55,12 @@ def main() -> None:
         f"({verify.backend}: {model}, {taxonomy.NAME}/{taxonomy.VERSION}) "
         f"-> {output_path}"
     )
-    if not unverified:
-        return
+    pbar = tqdm(total=total, desc="Verifying", unit="record")
 
+    #call verifier
+    key = required_env(verify.api_key_env)
     layout.snapshot_config()
-    call_fn = backends.build_call_fn(
-        verify.backend, model, taxonomy.Result, verify.base_url, key
-    )
+    call_fn = backends.build_call_fn(verify.backend, model, taxonomy.Result, verify.base_url, key)
 
     lock = threading.Lock()
     completed = 0
@@ -80,25 +69,25 @@ def main() -> None:
     def process(record: dict) -> None:
         nonlocal completed, failed
         result = judge_record(record, model_key, call_fn, model)
-        with lock:
-            record["responses"][model_key].update(result)
-            completed += 1
-            done = completed
-            failed += result["hallucinated"] is None
-            verdict = {None: "unverified", True: "hallucinated", False: "grounded"}[
-                result["hallucinated"]
-            ]
-            spans = len(result["hallucination_spans"] or [])
-            print(
-                f"[{done}/{total}] {record['user_prompt_index']} "
-                f"answerable={record['answerable']}: {verdict}, {spans} span(s)",
-                flush=True,
-            )
-            if done % verify.save_interval == 0:
-                write_jsonl(output_path, records)
 
-    with ThreadPoolExecutor(max_workers=verify.workers) as executor:
-        futures = [executor.submit(process, record) for record in unverified]
+        with lock:
+            if result["hallucinated"] is not None:
+                record["responses"][model_key].pop("verification_error", None)
+            record["responses"][model_key].update(result)
+
+            completed += 1
+            failed += result["hallucinated"] is None
+            
+            verdict = {None: "unverified", True: "hallucinated", False: "grounded"}[result["hallucinated"]]
+            spans = len(result["hallucination_spans"])
+            pbar.update()
+            pbar.set_postfix(index=record["user_prompt_index"], answerable=record["answerable"], verdict=verdict, spans=spans, failed= failed)
+            if completed % verify.save_interval == 0:
+                write_jsonl(output_path, records)
+            
+
+    with ThreadPoolExecutor(max_workers=verify.workers) as e:
+        futures = [e.submit(process, record) for record in unverified]
         for future in as_completed(futures):
             future.result()
 
@@ -107,6 +96,9 @@ def main() -> None:
     print(f"Wrote {output_path}")
     print(f"Verified output: {verified}/{total} ({verified / total:.1%})")
 
+    # Stop process bar
+    pbar.refresh()
+    pbar.close()
 
 if __name__ == "__main__":
     main()

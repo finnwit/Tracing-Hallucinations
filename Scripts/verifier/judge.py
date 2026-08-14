@@ -4,11 +4,7 @@ import random
 import time
 from collections.abc import Callable
 
-from Scripts.common.utils import (
-    annotate_cumulative_targets,
-    clean_generated_text,
-    locate_substring,
-)
+from Scripts.common.utils import (annotate_cumulative_targets,clean_generated_text, locate_substring,)
 from Scripts.verifier import taxonomy_ragognizer as taxonomy
 
 
@@ -30,9 +26,7 @@ def _derive_spans(result: taxonomy.Result, answer: str) -> list[dict]:
     spans = []
     for hallucination in result.hallucinations:
         text = hallucination.final_substring
-        start = locate_substring(
-            answer, hallucination.substring_with_context, text
-        )
+        start = locate_substring(answer, hallucination.substring_with_context, text)
         spans.append(
             {
                 "text": text,
@@ -48,50 +42,35 @@ def _derive_spans(result: taxonomy.Result, answer: str) -> list[dict]:
     return spans
 
 
-def judge_record(
-    record: dict,
-    model_key: str,
-    call_fn: Callable[[str], str],
-    model: str,
-    max_attempts: int = 4,
-) -> dict:
+def judge_record(record: dict,model_key: str,call_fn: Callable[[str], str],model: str,max_attempts: int = 4) -> dict:
     raw_answer = record["responses"][model_key]["generated_text"]
+    # remove things like <|im_end|>
     answer = clean_generated_text(raw_answer)
     prompt = taxonomy.build_prompt(record, answer)
     index = record["user_prompt_index"]
     answerable = bool(record["answerable"])
 
-    last_error: Exception | None = None
+    last_error = None
     for attempt in range(1, max_attempts + 1):
         try:
+            #pydantic validation
             result = taxonomy.Result.model_validate_json(call_fn(prompt))
 
-            hallucinated = (
-                result.completely_hallucinated
-                or result.partially_hallucinated
-            )
+            hallucinated = (result.completely_hallucinated or result.partially_hallucinated)
             spans = _derive_spans(result, answer)
-            sentence_data = annotate_cumulative_targets(
-                answer,
-                record["responses"][model_key].get("sentence_data"),
-                spans,
-            )
+            sentence_data = annotate_cumulative_targets(answer, record["responses"][model_key].get("sentence_data"), spans)
 
             return {
                 "hallucinated": hallucinated,
                 "hallucination_spans": spans,
                 "sentence_data": sentence_data,
+                "cluelessness_analysis": result.cluelessness_analysis,
                 "clueless": result.cluelessness,
                 "hallucinations_analysis": result.hallucinations_analysis,
-                "hallucination_as_a_whole_analysis": (
-                    result.hallucination_as_a_whole_analysis
-                ),
+                "hallucination_as_a_whole_analysis": result.hallucination_as_a_whole_analysis,
                 "completely_hallucinated": result.completely_hallucinated,
                 "partially_hallucinated": result.partially_hallucinated,
-                "cluelessness_analysis": result.cluelessness_analysis,
-                "addressed_user_request_analysis": (
-                    result.addressed_user_request_analysis
-                ),
+                "addressed_user_request_analysis": result.addressed_user_request_analysis,
                 "addressed_user_request": result.addressed_user_request,
                 "correct_language_analysis": result.correct_language_analysis,
                 "correct_language": result.correct_language,

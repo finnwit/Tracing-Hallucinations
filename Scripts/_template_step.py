@@ -13,7 +13,7 @@ Run this file as-is to see what the config resolves to:
 
 from __future__ import annotations
 
-from Scripts.common.config import Config, load_config
+from Scripts.common.config import Config, config_from_cli
 from Scripts.common.io import read_jsonl, write_jsonl
 from Scripts.common.paths import RunLayout
 
@@ -51,7 +51,7 @@ def run(cfg: Config) -> None:
 
 
 def main() -> None:
-    run(load_config())
+    run(config_from_cli(__doc__))
 
 
 if __name__ == "__main__":

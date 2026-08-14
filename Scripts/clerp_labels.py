@@ -1,8 +1,8 @@
-"""Fetch labels from neuronpedia"""
+"""Fetch labels from Neuronpedia"""
 
 from __future__ import annotations
 
-from Scripts.common.config import Config, load_config
+from Scripts.common.config import config_from_cli
 from Scripts.common.paths import RunLayout
 from concurrent.futures import ThreadPoolExecutor
 import json
@@ -25,16 +25,14 @@ def _fetch_neuronpedia_label(key: tuple[str, str]) -> tuple[tuple[str, str], str
     return key, None
 
 
-def run(cfg: Config) -> None:
-    layout = RunLayout(cfg)
+def main() -> None:
+    #config
+    cfg = config_from_cli()
 
-    # Paths come from the run layout, with the config able to point elsewhere.
-    # Reading an artifact produced by an earlier step is just asking the layout
-    # for it - no filename bookkeeping between steps.
+    # paths
+    layout = RunLayout(cfg)
     in_path = layout.pick(cfg.clerp_labels.in_path, layout.attribution_dir)
 
-    # A step that writes artifacts records the config that produced them.
-    layout.snapshot_config()
 
     with in_path.open(encoding="utf-8") as f:
         data = json.load(f)
@@ -49,8 +47,8 @@ def run(cfg: Config) -> None:
             unique[key] = None
 
 
-    with ThreadPoolExecutor(max_workers=16) as ex:
-        for _,(key, label) in enumerate(ex.map(_fetch_neuronpedia_label, unique)):
+    with ThreadPoolExecutor(max_workers=16) as e:
+        for _,(key, label) in enumerate(e.map(_fetch_neuronpedia_label, unique)):
             unique[key] = label
             if label is None:
                 _, unique[key] = _fetch_neuronpedia_label(key)
@@ -75,8 +73,6 @@ def run(cfg: Config) -> None:
 
 
 
-def main() -> None:
-    run(load_config())
 
 
 if __name__ == "__main__":

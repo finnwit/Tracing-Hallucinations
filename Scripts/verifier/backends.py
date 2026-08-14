@@ -11,14 +11,7 @@ def build_call_fn(
         from google.genai import types
 
         client = genai.Client(api_key=key)
-        config = types.GenerateContentConfig(
-            response_mime_type="application/json",
-            response_schema=schema,
-            temperature=0,
-            service_tier="flex",
-            max_output_tokens=32768,
-            thinking_config=types.ThinkingConfig(thinking_level="MEDIUM"),
-        )
+        config = types.GenerateContentConfig(response_mime_type="application/json", response_schema=schema, temperature=0, service_tier="flex", max_output_tokens=32768, thinking_config=types.ThinkingConfig(thinking_level="MEDIUM"))
 
         def call(prompt: str) -> str:
             response = client.models.generate_content(
@@ -46,12 +39,7 @@ def build_call_fn(
         }
 
         def call(prompt: str) -> str:
-            response = client.chat.completions.create(
-                model=model,
-                messages=[{"role": "user", "content": prompt}],
-                temperature=0,
-                response_format=response_format,
-            )
+            response = client.chat.completions.create(model=model, messages=[{"role": "user", "content": prompt}], temperature=0,response_format=response_format)
             return response.choices[0].message.content
 
         return call

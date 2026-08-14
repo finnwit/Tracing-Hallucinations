@@ -3,6 +3,8 @@
     python Scripts/annotate_tokens.py
     python Scripts/annotate_tokens.py --config configs/palma.yaml
     This script has been programmed with the help of Claude Sonnet 4.6 (Large language model) Anthropic. (2026). https://claude.ai
+    Additional review and maintenance by OpenAI Codex on 2026-08-15.
+    OpenAI. (2026). Codex [AI coding agent]. https://developers.openai.com/codex
 """
 
 from __future__ import annotations
@@ -10,29 +12,22 @@ from __future__ import annotations
 from typing import Any
 
 from Scripts.common.config import config_from_cli
-from Scripts.common.io import read_jsonl, write_jsonl
+from Scripts.common.io import iter_jsonl, write_jsonl
 from Scripts.common.paths import RunLayout
-from Scripts.common.utils import clean_generated_text, resolve_model_key
+from Scripts.common.utils import clean_generated_text
 from Scripts.verifier import taxonomy_ragognizer as taxonomy
+from Scripts.common.llm import LLM
 
 CATEGORIES = taxonomy.SPAN_CATEGORIES
 
 
-def exact_spans(response: dict) -> list[dict]:
-    return [span for span in response["hallucination_spans"] or [] if span["span_found"]]
-
-
-def label_tokens(
-    tokenizer: Any, text: str, spans: list[dict]
-) -> dict[str, Any]:
-    encoded = tokenizer(
-        text,
-        add_special_tokens=False,
-        return_offsets_mapping=True,
-    )
+def label_tokens(llm: LLM, text: str, spans: list[dict]) -> dict[str, Any]:
+    encoded = llm.tokenize(text)
     token_ids = list(encoded["input_ids"])
     offsets = [tuple(pair) for pair in encoded["offset_mapping"]]
     binary = [0] * len(offsets)
+
+    # for taxonomy with diff categories
     category_labels = {category: [0] * len(offsets) for category in CATEGORIES}
 
     for span in spans:
@@ -50,21 +45,17 @@ def label_tokens(
     }
 
 
-def annotate_record(
-    record: dict,
-    response: dict,
-    model_key: str,
-    tokenizer: Any,
-) -> dict | None:
+def annotate_record(record: dict, response: dict, model_key: str, llm: LLM) -> dict | None:
 
     text = clean_generated_text(response["generated_text"])
 
-    spans = exact_spans(response)
+    spans = [span for span in response["hallucination_spans"] if span["span_found"]]
+
     hallucinated = bool(response["hallucinated"])
     if hallucinated and not spans:
         return None
 
-    token_data = label_tokens(tokenizer, text, spans)
+    token_data = label_tokens(llm, text, spans)
 
     if hallucinated:
         verdict = "hallucinated"
@@ -82,45 +73,32 @@ def annotate_record(
 
 
 def main() -> None:
+    #config
     cfg = config_from_cli(__doc__)
+
+    #paths
     layout = RunLayout(cfg)
-    input_path = layout.pick(
-        cfg.annotate_tokens.pipeline_path,
-        layout.verified(
-            cfg.verify.model,
-            taxonomy.NAME,
-            taxonomy.VERSION,
-        ),
+    input_path = layout.pick(cfg.annotate_tokens.pipeline_path, layout.verified( cfg.verify.model, taxonomy.NAME, taxonomy.VERSION),
     )
-    output_path = layout.pick(
-        cfg.annotate_tokens.output_path,
-        layout.token_annotations,
-    )
+    output_path = layout.pick(cfg.annotate_tokens.output_path,layout.token_annotations)
+    # The key generate.py wrote the responses under.
+    model_key = cfg.model.name.split("/")[1]
 
-    records = read_jsonl(input_path)
-    if not records:
-        raise SystemExit(f"no records in {input_path}")
-    model_key = resolve_model_key(records, cfg.get("model_key"))
+    # Only the tokenizer is needed here; the spans come from the verified file.
+    llm = LLM(cfg, only_tokenizer=True)
 
-    from transformers import AutoTokenizer
-
-    tokenizer = AutoTokenizer.from_pretrained(cfg.model.name)
-
-    output = []
-
-    for record in records:
-        response = record["responses"].get(model_key)
-        if response is None or response["hallucinated"] is None:
-            continue
-
-        annotated = annotate_record(record, response, model_key, tokenizer)
-        if annotated is None:
-            continue
-
-        output.append(annotated)
+    def annotated():
+        for record in iter_jsonl(input_path):
+            response = record["responses"].get(model_key)
+            if response is None or response["hallucinated"] is None:
+                continue
+            result = annotate_record(record, response, model_key, llm)
+            if result is not None:
+                yield result
 
     layout.snapshot_config()
-    write_jsonl(output_path, output)
+    write_jsonl(output_path, annotated())
+
 
 if __name__ == "__main__":
     main()

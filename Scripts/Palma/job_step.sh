@@ -11,6 +11,8 @@
 #   STEP=generate sbatch --partition=gpu4090 --gres=gpu:1 --time=04:00:00 \
 #       Scripts/Palma/job_step.sh configs/palma.yaml
 # This script was written by Claude Sonnet 4.6 (Large language model) Anthropic. (2026). https://claude.ai
+# Additional review and maintenance by OpenAI Codex on 2026-08-15.
+# OpenAI. (2026). Codex [AI coding agent]. https://developers.openai.com/codex
 
 #SBATCH --nodes=1
 #SBATCH --ntasks-per-node=1

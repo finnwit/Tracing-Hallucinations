@@ -1,3 +1,6 @@
+""" Prompts and descriptions from RAGognize Ridder & Lessel & Schilling (2026). The original code can be found here: https://github.com/F4biian/RAGognizer/commit/4757e916cf69f5ea474114b1f8fa26d1e451065a/ragognize/utils/shd_SimpleChatTokenLevel.py
+    The pydantic validators have been programmed with the help of Claude Sonnet 4.6 (Large language model) Anthropic. (2026). https://claude.ai
+"""
 from __future__ import annotations
 
 from typing import Self
@@ -6,7 +9,7 @@ from pydantic import BaseModel, Field, model_validator
 
 NAME = "Ragognize"
 VERSION = "v1"
-SPAN_CATEGORIES = ("hallucination",)
+SPAN_CATEGORIES = ("hallucination")
 
 
 class Hallucination(BaseModel):

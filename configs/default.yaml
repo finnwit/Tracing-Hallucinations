@@ -20,7 +20,7 @@ paths:
 
 dataset:
   name: F4biian/RAGognize
-  split: train
+  split: resplit
 
 model:
   # The model under study. Used for generation, for the tokenizer that must
@@ -38,18 +38,18 @@ model_key: null
 
 # --- step 1: generate ----------------------------------------------------------
 generate:
-
+  validation_fraction: 0.2  # 80% test, 20% validation
+  split_seed: 42
   # null = the run layout decides (see Scripts/common/paths.py). Set a path to
   # read or write somewhere else, e.g. to reuse an older file.
   output_path: "/scratch/tmp/fwitzenh/thesisOutput/qwen3-4b/01_generate/records-RAGognize-train-Qwen3-4B-internal-activations.jsonl"
 
 # --- step 2: LLM-judge verification -------------------------------------------
 # Neither the definition of "hallucinated" nor its prompt version is
-# configurable: both live in Scripts/verifier/taxonomy.py next to the logic they
-# describe, because records judged under different versions must never land in
-# one file. The judge grades groundedness against the CONTEXT the model was
-# shown, split into intrinsic and extrinsic, so it needs only documents_str -
-# no chunk backfill, no answerability.
+# configurable: both live in Scripts/verifier/taxonomy_ragognizer.py, because
+# records judged under different versions must never land in one file. The judge
+# grades the complete response against documents_str and returns exact spans for
+# partial hallucinations.
 verify:
   pipeline_path: ../Tracing-Hallucination/output/01-Qwen3-4B-chunks.jsonl
   output_path: null
@@ -72,8 +72,29 @@ annotate_tokens:
 
 # --- intermediate step 3b: train baseline classifier -----
 baseline_clf:
-  pipeline_path: null
+  pipeline_path: null       # null = this run's verified JSONL, all splits in one file
   output_path: null
+  # The split labels generate.py stamps on every record. A record carrying
+  # anything else fails the load instead of being silently misfiled.
+  split_names: [train, validation, test]
+  # One feature set per entry: the &-joined internal states whose vectors are
+  # concatenated into the classifier input. The first entry uses all four, the
+  # rest are the pairs. Names must match the keys generate.py wrote under
+  # sentence_data.internal_states.
+  internal_state_names: [ activations_layer_50_last_token&layer_50_last_token&activations_layer_100_last_token&layer_100_last_token, layer_50_last_token&layer_100_last_token, layer_50_last_token&activations_layer_50_last_token, layer_50_last_token&activations_layer_100_last_token, layer_100_last_token&activations_layer_50_last_token, layer_100_last_token&activations_layer_100_last_token, activations_layer_50_last_token&activations_layer_100_last_token]
+  random_classifier_seeds: [42, 1337]
+  label_shuffle_seed: 42
+  training_seed: 42
+  runs: 10
+  train_batch_size: 32
+  eval_batch_size: 16
+  learning_rate: 0.0000025
+  weight_decay: 0.00001
+  epochs: 800
+  early_stopping_patience: 30
+  early_stopping_delta: 0.0
+  checkpoint_path: null     # directory for best-per-run .pt checkpoints
+
 
 # --- step 4: circuit attribution ----------------------------------------------
 circuit_tracing:
@@ -121,19 +142,6 @@ inspect_logits:
   # from the context's "Syrian Revolution Victory Conference".
   target_token_offset: 1
   top_k: 10
-
-# --- analysis: build the human benchmark ---------------------------------------
-annotate_human:
-  # null = this run's step-2 output defines the strata, and the annotations land
-  # in <run>/benchmark/human-annotations.jsonl.
-  verified_path: null
-  output_path: null
-  n_positive: 100
-  n_negative: 100
-  # Defines which records are in the benchmark. Never change it for an existing
-  # benchmark.
-  seed: 20260731
-  plan_only: false
 
 # --- analysis: score the judge against the human benchmark ---------------------
 score_judge:

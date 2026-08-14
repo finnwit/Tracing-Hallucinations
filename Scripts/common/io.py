@@ -9,14 +9,12 @@ from collections.abc import Iterable, Iterator
 from pathlib import Path
 from typing import Any
 
-# (split, user_prompt_index, answerable) is unique per dataset split and is what
-# resume, the chunk backfill join, scoring and the human benchmark all key on.
-RecordKey = tuple[str, Any, bool]
+
+RecordKey = tuple[int, bool]
 
 
 def record_key(record: dict) -> RecordKey:
     return (
-        record.get("split", "train"),
         record.get("user_prompt_index"),
         bool(record.get("answerable", False)),
     )

@@ -11,6 +11,8 @@ Settings come from the ``inspect_logits`` section of the pipeline config.
     python Scripts/inspect_logits.py
     python Scripts/inspect_logits.py --config configs/palma.yaml
     Written by ChatGPT 5.6 SOL : OpenAI. (2026). ChatGPT (GPT-5.6 Sol version) [Large language model]. https://chat.openai.com/chat
+    Additional review and maintenance by OpenAI Codex on 2026-08-15.
+    OpenAI. (2026). Codex [AI coding agent]. https://developers.openai.com/codex
 """
 
 from __future__ import annotations

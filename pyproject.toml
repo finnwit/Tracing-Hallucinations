@@ -23,7 +23,11 @@ dependencies = [
 # logit inspection, tokenizer-based token annotation).
 #   uv sync --extra gpu
 gpu = [
+    "numpy>=1.26",
     "torch>=2.4",
+    "scikit-learn>=1.5",
+    "matplotlib>=3.9",
+    "seaborn>=0.13",
     # A fixed point, not a floor. circuit-tracer pins transformers<=4.57.3 and
     # transformer-lens 2.x needs >=4.57, so 4.57.3 is the only version the three
     # of them agree on - and a bare floor here would silently float to 5.x the
@@ -50,7 +54,7 @@ build-backend = "setuptools.build_meta"
 # import load_config` resolves the same way from a step script, from tests, and
 # from a Palma job - no sys.path juggling and no importlib.util loading by path.
 [tool.setuptools]
-packages = ["Scripts", "Scripts.common", "Scripts.verifier"]
+packages = ["Scripts", "Scripts.baseline", "Scripts.common", "Scripts.verifier"]
 
 # To develop against a local circuit-tracer checkout instead of the PyPI
 # release, uncomment and point at your clone. Keep it commented on Palma.

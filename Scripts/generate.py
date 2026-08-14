@@ -1,6 +1,10 @@
-"""Generate model answers for the configured dataset."""
+"""Generate model answers for the configured dataset.
 
-import hashlib
+    The trait fields in build_output (chunk_chars_total, chunk_chars_mean,
+    template_settings, template_sample_log) were added with the help of
+    Claude Opus 5 (Large language model) Anthropic. (2026). https://claude.ai
+"""
+
 from typing import Any
 
 from Scripts.common.config import config_from_cli
@@ -12,56 +16,51 @@ from Scripts.common.llm import LLM
 from tqdm import tqdm
 
 
-def stream_dataset(dataset: str, split: str):
-    from datasets import load_dataset
+def load_dataset(dataset: str,seed: int):
+    from datasets import load_dataset, concatenate_datasets, DatasetDict
+    import random
 
-    return load_dataset(dataset, split=split, streaming=True)
+    dataset = load_dataset(dataset)
 
+    # Dataset size bad split .4/.6
+    all_prompt_index= sorted(set(dataset["test"]))
+    random.Random(seed).shuffle(all_prompt_index)
 
-def assign_split(
-    dataset_data: dict[str, Any],
-    validation_fraction: float,
-    split_seed: int,
-) -> str:
-    """Split a record into val or test, from its identity instead of its
-    position, so reordering the JSONL never moves a record between the two."""
-    key = (
-        f"{dataset_data.get('user_prompt_index')}|"
-        f"{bool(dataset_data.get('answerable'))}|{split_seed}"
-    )
-    digest = hashlib.sha256(key.encode("utf-8")).digest()
-    draw = int.from_bytes(digest[:8], "big") / 2**64
-    return "val" if draw < validation_fraction else "test"
+    # make test new train and vice-versa. Split new train (hf test) into .5/.1 and test is .5
+    n = len(all_prompt_index)
+    n_test= round(n*5/6)
+
+    train_index= set(all_prompt_index[:n_test])
+    val_index= set(all_prompt_index[n_test:])
+
+    # keep train and test distinct for no document overlap
+    return DatasetDict({
+        "test": dataset["train"],
+        "validation": dataset["test"].filter(lambda row: row["user_prompt_index"] in val_index),
+        "train": dataset["test"].filter(lambda row: row["user_prompt_index"] in train_index)
+    })
+    
 
 
 def build_output(
-    dataset_data: dict[str, Any],
-    gen_text: str,
-    prompt: str,
-    model_name: str,
-    max_new_tokens: int,
-    dataset_name: str,
-    split: str,
-    internal_states
-) -> dict[str, Any]:
-    details = dataset_data.get("details") or {}
-    chunks = details.get("answerable_chunks") or []
+    dataset_data: dict[str, Any], gen_text: str,prompt: str,model_name: str,max_new_tokens: int,dataset_name: str,split: str,internal_states) -> dict[str, Any]:
+
+
+    details = dataset_data.get("details")
+    chunks = details.get("answerable_chunks")
+
+    #index of what doc had right answers
     source_chunk_index = details.get("source_chunk_index")
     necessary_chunk = None
-    if isinstance(source_chunk_index, int) and 0 <= source_chunk_index < len(chunks):
-        chunk = chunks[source_chunk_index]
-        necessary_chunk = {
-            "title": chunk.get("suitable_article_title", ""),
-            "text": chunk.get("text", ""),
-            "passage_index": chunk.get("passage_index"),
-            "source_chunk_index": source_chunk_index,
-        }
+    chunk = chunks[source_chunk_index]
 
+    #strings not filled always
+    necessary_chunk = {"passage_index": chunk.get("passage_index", ""), "suitable_article_index": chunk.get("suitable_article_index", ""),   "suitable_article_title": chunk.get("suitable_article_title", ""),"text": chunk.get("text", ""), "source_chunk_index": source_chunk_index}
 
-    prompt_chunks = chunks if bool(dataset_data.get("answerable")) else (
-        details.get("unanswerable_chunks") or []
-    )
-    chunk_chars = [len(chunk.get("text") or "") for chunk in prompt_chunks]
+    prompt_chunks = details.get("answerable_chunks") if bool(dataset_data.get("answerable")) else (details.get("unanswerable_chunks") or [])
+
+    #safe prompt data
+    chunk_chars = [len(chunk.get("text")) for chunk in prompt_chunks]
     template_details = details.get("template_details") or {}
 
     source_responses = dataset_data.get("responses") or {}
@@ -78,9 +77,7 @@ def build_output(
         "information_date": dataset_data.get("information_date"),
         "amount_of_chunks": details.get("amount_of_chunks"),
         "chunk_chars_total": sum(chunk_chars),
-        "chunk_chars_mean": (
-            round(sum(chunk_chars) / len(chunk_chars)) if chunk_chars else None
-        ),
+        "chunk_chars_mean": round(sum(chunk_chars) / len(chunk_chars)),
         "template_settings": template_details.get("settings"),
         "template_sample_log": template_details.get("sample_log"),
         "documents": dataset_data.get("documents"),
@@ -103,83 +100,78 @@ def build_output(
 
 
 def main() -> None:
+
+    #config
     cfg = config_from_cli()
+    generate=cfg.generate
+    dataset=cfg.dataset
+    model=cfg.model
+  
+    
+
+
+    #paths
     layout = RunLayout(cfg)
-
-    model = LLM(cfg)
-
-    out_path = layout.pick(cfg.generate.output_path, layout.generated)
+    out_path = layout.pick(generate.output_path, layout.generated)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     layout.snapshot_config()
 
+    llm = LLM(cfg)
     done = existing_keys(out_path)
 
-    split_sizes = {"train": 1870, "test": 2780}
-    pbar = tqdm(
-        total=split_sizes.get(cfg.dataset.split),
-        desc=f"Generating {cfg.dataset.split}",
-    )
+    dataset = load_dataset(dataset.name, generate.split_seed)
+
+    
 
     with out_path.open("a", encoding="utf-8") as file:
-        for dataset_chunk in stream_dataset(cfg.dataset.name, cfg.dataset.split):
-            split = cfg.dataset.split
-            if split == "test":
-                split = assign_split(
-                    dataset_chunk,
-                    cfg.generate.validation_fraction,
-                    cfg.generate.split_seed,
+        for split, dataset_split in dataset.items():
+            pbar = tqdm(total=len(dataset_split),initial=min(len(done), len(dataset_split)),desc=f"Generating {split}",unit="prompt")
+            # train, test, val
+            for dataset_chunk in dataset_split:
+                
+
+                key = (
+                    dataset_chunk.get("user_prompt_index"),
+                    bool(dataset_chunk.get("answerable")),
                 )
-
-            key = (
-                split,
-                dataset_chunk.get("user_prompt_index"),
-                bool(dataset_chunk.get("answerable")),
-            )
-            if key in done:
-                continue
-
-            generated, prompt = model.generate_text(dataset_chunk["rag_prompt"])
-
- 
-            split_sentence = []
-            sentence_start_indices = []
-            cursor = 0
-            for sent in sentence_split(generated):
-                start = generated.find(sent, cursor)
-                if start < 0:
+                if key in done:
                     continue
-                split_sentence.append(sent)
-                sentence_start_indices.append(start)
-                cursor = start + len(sent)
 
-            internal_states = []
+                generated, prompt = llm.generate_text(dataset_chunk["rag_prompt"])
 
-            cum_sentences = cum_concat(generated, split_sentence, sentence_start_indices)
-            try:
-                for sent_i in range(len(cum_sentences)):
-                    llm_output = cum_sentences[sent_i]
+    
+                split_sentence = []
+                sentence_start_indices = []
+                cursor = 0
+                for sent in sentence_split(generated):
+                    start = generated.find(sent, cursor)
+                    if start < 0:
+                        continue
+                    split_sentence.append(sent)
+                    sentence_start_indices.append(start)
+                    cursor = start + len(sent)
 
-                    internal_states.append({"target": None, "cum_sentence": llm_output, "internal_states": model.get_internal_states(dataset_chunk["rag_prompt"], llm_output)})
+                internal_states = []
 
-            except RuntimeError as err:
-                continue
-            
+                cum_sentences = cum_concat(generated, split_sentence, sentence_start_indices)
+                try:
+                    for sent_i in range(len(cum_sentences)):
+                        llm_output = cum_sentences[sent_i]
 
-            record = build_output(
-                dataset_chunk,
-                generated,
-                prompt,
-                cfg.model.name,
-                cfg.model.max_new_tokens,
-                cfg.dataset.name,
-                split,
-                internal_states
-            )
-            append_jsonl(out_path, record, file)
-            pbar.update()
+                        internal_states.append({"target": None, "cum_sentence": llm_output, "internal_states": llm.get_internal_states(dataset_chunk["rag_prompt"], llm_output)})
+
+                except RuntimeError as err:
+                    continue
+                
+
+                record = build_output(dataset_chunk,generated,prompt,model.name,model.max_new_tokens,dataset.name,split,internal_states)
+                append_jsonl(out_path, record, file)
+                pbar.update()
         
     # Stop process bar
     pbar.refresh()
     pbar.close()
+
+
 if __name__ == "__main__":
     main()

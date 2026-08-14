@@ -93,46 +93,28 @@ def clean_generated_text(text: str) -> str:
     return _TRAILING_SPECIAL.sub("", text)
 
 
-def _occurrences(text: str, substring: str) -> list[int]:
-    positions = []
-    start = 0
-    while True:
-        position = text.find(substring, start)
-        if position < 0:
-            return positions
-        positions.append(position)
-        start = position + 1
-
 
 def locate_substring(text: str, context: str, substring: str) -> int:
     """Locate an exact substring, using surrounding context if it is repeated."""
+
+    # first try in the context bcs this can contain less multiple occurrences 
     relative = context.find(substring)
     if relative >= 0:
-        candidates = [position + relative for position in _occurrences(text, context)]
-        candidates = [
-            position
-            for position in candidates
-            if text[position : position + len(substring)] == substring
-        ]
-        if len(candidates) == 1:
-            return candidates[0]
+        start = text.find(context)
+        if start >=0 and text.find(context, start + 1) < 0:
+            return relative + start
 
-    candidates = _occurrences(text, substring)
-    if len(candidates) == 1:
-        return candidates[0]
-    if not candidates:
-        raise ValueError(f"substring is not in the source text: {substring!r}")
-    raise ValueError(
-        "substring occurs more than once and its context does not disambiguate "
-        f"it: {substring!r}"
-    )
+    substring_index = text.find(substring)
+    if substring_index < 0:
+        raise ValueError("substring is not in source text")
+    
+    if text.find(substring, substring_index + 1) <0:
+        return substring_index
+
+    raise ValueError("substring occurs more than once and context does not help")
 
 
-def annotate_cumulative_targets(
-    answer: str,
-    sentence_data: list[dict],
-    spans: list[dict],
-) -> list[dict]:
+def annotate_cumulative_targets(answer: str,sentence_data: list[dict],spans: list[dict]) -> list[dict]:
     # sets the target for sentence-level classification. If newly introduced sentence is part of hallucination, it will be flagged
     annotated = []
     previous_end = 0
