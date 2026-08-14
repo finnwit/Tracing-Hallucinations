@@ -128,6 +128,37 @@ def locate_substring(text: str, context: str, substring: str) -> int:
     )
 
 
+def annotate_cumulative_targets(
+    answer: str,
+    sentence_data: list[dict],
+    spans: list[dict],
+) -> list[dict]:
+    # sets the target for sentence-level classification. If newly introduced sentence is part of hallucination, it will be flagged
+    annotated = []
+    previous_end = 0
+
+    for item in sentence_data:
+        cumulative = item.get("cum_sentence")
+        if not isinstance(cumulative, str):
+            raise ValueError("sentence_data entry has no string cum_sentence")
+        if not answer.startswith(cumulative):
+            raise ValueError("cum_sentence is not a prefix of generated_text")
+
+        current_end = len(cumulative)
+        if current_end < previous_end:
+            raise ValueError("cum_sentence entries are not in cumulative order")
+
+        labeled = dict(item)
+        labeled["target"] = any(
+            span["end"] > previous_end and span["start"] < current_end
+            for span in spans
+        )
+        annotated.append(labeled)
+        previous_end = current_end
+
+    return annotated
+
+
 def required_env(name: str) -> str:
     """Return a required environment variable or stop with a clear error."""
     value = os.environ.get(name)

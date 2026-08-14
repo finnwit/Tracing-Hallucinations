@@ -4,7 +4,11 @@ import random
 import time
 from collections.abc import Callable
 
-from Scripts.common.utils import clean_generated_text, locate_substring
+from Scripts.common.utils import (
+    annotate_cumulative_targets,
+    clean_generated_text,
+    locate_substring,
+)
 from Scripts.verifier import taxonomy_ragognizer as taxonomy
 
 
@@ -67,10 +71,16 @@ def judge_record(
                 or result.partially_hallucinated
             )
             spans = _derive_spans(result, answer)
+            sentence_data = annotate_cumulative_targets(
+                answer,
+                record["responses"][model_key].get("sentence_data"),
+                spans,
+            )
 
             return {
                 "hallucinated": hallucinated,
                 "hallucination_spans": spans,
+                "sentence_data": sentence_data,
                 "clueless": result.cluelessness,
                 "hallucinations_analysis": result.hallucinations_analysis,
                 "hallucination_as_a_whole_analysis": (
