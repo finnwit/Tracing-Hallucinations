@@ -114,14 +114,20 @@ def main() -> None:
 
     done = existing_keys(out_path)
 
+    split_sizes = {"train": 1870, "test": 2780}
+    pbar = tqdm(
+        total=split_sizes.get(cfg.dataset.split),
+        desc=f"Generating {cfg.dataset.split}",
+    )
+
     with out_path.open("a", encoding="utf-8") as file:
         for dataset_chunk in stream_dataset(cfg.dataset.name, cfg.dataset.split):
             split = cfg.dataset.split
             if split == "test":
                 split = assign_split(
                     dataset_chunk,
-                    cfg.baseline_clf.validation_fraction,
-                    cfg.baseline_clf.split_seed,
+                    cfg.generate.validation_fraction,
+                    cfg.generate.split_seed,
                 )
 
             key = (
