@@ -4,43 +4,8 @@ import random
 import time
 from collections.abc import Callable
 
+from Scripts.common.utils import clean_generated_text, locate_substring
 from Scripts.verifier import taxonomy_ragognizer as taxonomy
-from Scripts.verifier.sections import TRAILING_SPECIAL
-
-
-def _occurrences(text: str, substring: str) -> list[int]:
-    positions = []
-    start = 0
-    while True:
-        position = text.find(substring, start)
-        if position < 0:
-            return positions
-        positions.append(position)
-        start = position + 1
-
-
-def _locate_span(answer: str, context: str, substring: str) -> int:
-    """Locate a substring, using its surrounding quote when it is repeated."""
-    relative = context.find(substring)
-    if relative >= 0:
-        candidates = [position + relative for position in _occurrences(answer, context)]
-        candidates = [
-            position
-            for position in candidates
-            if answer[position : position + len(substring)] == substring
-        ]
-        if len(candidates) == 1:
-            return candidates[0]
-
-    candidates = _occurrences(answer, substring)
-    if len(candidates) == 1:
-        return candidates[0]
-    if not candidates:
-        raise ValueError(f"hallucination span is not in the response: {substring!r}")
-    raise ValueError(
-        "hallucination span occurs more than once and its context does not "
-        f"disambiguate it: {substring!r}"
-    )
 
 
 def _derive_spans(result: taxonomy.Result, answer: str) -> list[dict]:
@@ -61,7 +26,9 @@ def _derive_spans(result: taxonomy.Result, answer: str) -> list[dict]:
     spans = []
     for hallucination in result.hallucinations:
         text = hallucination.final_substring
-        start = _locate_span(answer, hallucination.substring_with_context, text)
+        start = locate_substring(
+            answer, hallucination.substring_with_context, text
+        )
         spans.append(
             {
                 "text": text,
@@ -85,7 +52,7 @@ def judge_record(
     max_attempts: int = 4,
 ) -> dict:
     raw_answer = record["responses"][model_key]["generated_text"]
-    answer = TRAILING_SPECIAL.sub("", raw_answer)
+    answer = clean_generated_text(raw_answer)
     prompt = taxonomy.build_prompt(record, answer)
     index = record["user_prompt_index"]
     answerable = bool(record["answerable"])
@@ -104,9 +71,7 @@ def judge_record(
             return {
                 "hallucinated": hallucinated,
                 "hallucination_spans": spans,
-                "label_undecidable": False,
                 "clueless": result.cluelessness,
-                "analysis": result.hallucinations_analysis,
                 "hallucinations_analysis": result.hallucinations_analysis,
                 "hallucination_as_a_whole_analysis": (
                     result.hallucination_as_a_whole_analysis
@@ -135,6 +100,5 @@ def judge_record(
     return {
         "hallucinated": None,
         "hallucination_spans": None,
-        "label_undecidable": None,
-        "analysis": f"error: {last_error}",
+        "verification_error": str(last_error),
     }

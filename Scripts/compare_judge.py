@@ -15,19 +15,12 @@ from __future__ import annotations
 
 import argparse
 import textwrap
-from collections import Counter
 from pathlib import Path
 
-from Scripts.common.io import read_jsonl, record_key, resolve_model_key
+from Scripts.common.io import read_jsonl, record_key
+from Scripts.common.utils import resolve_model_key
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-
-# Section labels either annotator can write, for the error breakdown below.
-LABEL_LEGEND = {
-    "n": "asserts nothing", "d": "declines", "g": "grounded",
-    "x": "conflicts", "a": "absent",
-    "c": "correct", "i": "idk", "w": "wrong",
-}
 
 
 def parse_args() -> argparse.Namespace:
@@ -93,19 +86,13 @@ def main() -> None:
     print(f"judge       {args.verified}")
     print(
         "\n  NOTE: human_hallucinated comes from Ridder's Figure 3.3, so this\n"
-        "  scores how closely the closed-domain judge reproduces Ridder - not\n"
-        "  how well it measures its own definition. Needs the context primitives.\n"
+        "  scores how closely the RAGognize judge reproduces Ridder.\n"
     )
 
     hallu: list[tuple[bool, bool, float]] = []
-    sentences: list[tuple[bool, bool, float]] = []
     decline: list[tuple[bool, bool, float]] = []
     disagreements = []
-    # Which human sentence labels the judge gets wrong. This is the cut that
-    # localises over-flagging: false positives concentrated on 'i' means the
-    # judge is mislabelling refusals, not misjudging facts.
-    wrong_by_label = {"FP": Counter(), "FN": Counter()}
-    skipped = {"missing": 0, "unverified": 0, "undecidable": 0, "unsure": 0, "unaligned": 0}
+    skipped = {"missing": 0, "unverified": 0, "unsure": 0}
 
     for ann in human:
         record = by_key.get(record_key(ann))
@@ -122,26 +109,6 @@ def main() -> None:
             skipped["unverified"] += 1
             continue
 
-        # Sentence level, directly comparable to Ridder's Table 3.7 (his
-        # benchmark was 300 sentences, not records). Both sides segment with
-        # split_sections, so the units line up unless the judge dropped one.
-        judged = resp.get("sections") or []
-        gold_sentences = ann["sentence_hallucinated"]
-        if len(judged) != len(gold_sentences):
-            skipped["unaligned"] += 1
-        else:
-            for section, gold, label in zip(
-                judged, gold_sentences, ann["sentence_labels"]
-            ):
-                said = section.get("hallucinated")
-                if said is None or gold is None or not section.get("usable", True):
-                    continue
-                sentences.append((bool(said), bool(gold), weight))
-                if said != gold:
-                    wrong_by_label["FP" if said else "FN"][label] += 1
-        if resp.get("label_undecidable"):
-            skipped["undecidable"] += 1
-            continue
         if ann["human_hallucinated"] is None:
             skipped["unsure"] += 1
             continue
@@ -154,31 +121,10 @@ def main() -> None:
 
     print(
         f"skipped: {skipped['missing']} not in judge file, "
-        f"{skipped['unverified']} unverified, {skipped['undecidable']} undecidable, "
-        f"{skipped['unsure']} unsure, {skipped['unaligned']} section-count mismatch"
+        f"{skipped['unverified']} unverified, {skipped['unsure']} unsure"
     )
     report("hallucinated (record)", hallu)
-    report("hallucinated (sentence)", sentences)
     report("declined  (judge field: clueless)", decline)
-
-    if any(wrong_by_label.values()):
-        # The alphabet depends on which annotator wrote the file: the
-        # closed-domain one labels n/d/g/x/a, the older Ridder one c/i/w.
-        legend = ", ".join(
-            f"{k}={v}" for k, v in sorted(LABEL_LEGEND.items())
-            if any(k in counts for counts in wrong_by_label.values())
-        )
-        print(f"\nsentence errors by human label  ({legend})")
-        for kind in ("FP", "FN"):
-            counts = wrong_by_label[kind]
-            shown = ", ".join(f"{k}={v}" for k, v in sorted(counts.items())) or "none"
-            print(f"  {kind}: {shown}")
-        # Refusals and framing assert nothing, so a judge that flags them is
-        # failing the gate rather than misjudging grounding.
-        refusals = sum(wrong_by_label["FP"].get(k, 0) for k in ("i", "d", "n"))
-        if refusals > sum(wrong_by_label["FP"].values()) / 2:
-            print("  -> most false positives assert nothing; check "
-                  "asserts_content, not the grounding criteria")
 
     if not args.show or not disagreements:
         return

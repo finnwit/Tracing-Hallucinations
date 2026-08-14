@@ -1,14 +1,6 @@
 from __future__ import annotations
 
-import os
 from collections.abc import Callable
-
-
-def api_key(env_name: str) -> str:
-    key = os.environ.get(env_name)
-    if not key:
-        raise SystemExit(f"${env_name} is not set")
-    return key
 
 
 def build_call_fn(

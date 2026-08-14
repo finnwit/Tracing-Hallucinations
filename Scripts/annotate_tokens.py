@@ -10,11 +10,11 @@ from __future__ import annotations
 from typing import Any
 
 from Scripts.common.config import config_from_cli
-from Scripts.common.io import read_jsonl, resolve_model_key, write_jsonl
+from Scripts.common.io import read_jsonl, write_jsonl
 from Scripts.common.paths import RunLayout
+from Scripts.common.utils import clean_generated_text, resolve_model_key
 from Scripts.verifier import taxonomy_ragognizer as taxonomy
 
-EOT_SUFFIX = "<|im_end|>"
 CATEGORIES = taxonomy.SPAN_CATEGORIES
 
 
@@ -57,9 +57,7 @@ def annotate_record(
     tokenizer: Any,
 ) -> dict | None:
 
-    text = response["generated_text"]
-    if text.endswith(EOT_SUFFIX):
-        text = text[: -len(EOT_SUFFIX)]
+    text = clean_generated_text(response["generated_text"])
 
     spans = exact_spans(response)
     hallucinated = bool(response["hallucinated"])
@@ -113,8 +111,6 @@ def main() -> None:
     for record in records:
         response = record["responses"].get(model_key)
         if response is None or response["hallucinated"] is None:
-            continue
-        if response["label_undecidable"]:
             continue
 
         annotated = annotate_record(record, response, model_key, tokenizer)

@@ -1,7 +1,7 @@
 """Score any LLM-judge output against the human annotations.
 
-Reads the annotations written by annotate_human.py and a verified JSONL, and
-reports how well the judge agrees with you. Because the annotations were drawn
+Reads Ridder-style human annotations and a verified JSONL, and reports how well
+the judge agrees with them. Because the annotations were drawn
 stratified, raw counts would overstate the hallucination rate; every sampled
 record carries its inclusion probability, so counts are weighted by 1/p to
 recover population-level precision, recall and Cohen's kappa.
@@ -28,12 +28,14 @@ wide; the raw counts printed alongside show how few records each rests on.
 """
 
 import argparse
-import json
 import math
 import random
 import statistics as st
 from collections.abc import Callable
 from pathlib import Path
+
+from Scripts.common.io import read_jsonl
+from Scripts.common.utils import resolve_model_key
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
@@ -49,7 +51,7 @@ def parse_args() -> argparse.Namespace:
         "--annotations-path",
         type=Path,
         default=REPO_ROOT / "output" / "human-annotations.jsonl",
-        help="Output of annotate_human.py.",
+        help="Ridder-style human annotation JSONL.",
     )
     parser.add_argument(
         "--verified-path",
@@ -74,11 +76,6 @@ def parse_args() -> argparse.Namespace:
         ),
     )
     return parser.parse_args()
-
-
-def load(path: Path) -> list[dict]:
-    with path.open(encoding="utf-8") as f:
-        return [json.loads(line) for line in f if line.strip()]
 
 
 def _ratio(numerator: float, denominator: float) -> float:
@@ -246,25 +243,24 @@ def print_skipped(stats: dict[str, int], prefix: str = "skipped") -> None:
         print(
             f"{prefix}: {stats['missing']} not in judge file, "
             f"{stats['unverified']} unverified, "
-            f"{stats['undecidable']} undecidable by the judge, "
             f"{stats['unsure']} unsure/discarded by you"
         )
 
 
 def main() -> None:
     args = parse_args()
-    human = load(args.annotations_path)
-    verified = load(args.verified_path)
+    human = read_jsonl(args.annotations_path)
+    verified = read_jsonl(args.verified_path)
     if not human:
         raise SystemExit(f"No annotations in {args.annotations_path}.")
 
-    model_key = args.model_key or next(iter(verified[0]["responses"]))
+    model_key = resolve_model_key(verified, args.model_key)
     by_key = {(r["user_prompt_index"], r["answerable"]): r for r in verified}
 
     hallu_pairs: list[Pair] = []
-    hallu_stats = {"unsure": 0, "missing": 0, "unverified": 0, "undecidable": 0}
+    hallu_stats = {"unsure": 0, "missing": 0, "unverified": 0}
     decline_pairs: list[Pair] = []
-    decline_stats = {"unsure": 0, "missing": 0, "unverified": 0, "undecidable": 0}
+    decline_stats = {"unsure": 0, "missing": 0, "unverified": 0}
     for ann in human:
         key = (ann["user_prompt_index"], ann["answerable"])
         record = by_key.get(key)
@@ -279,10 +275,7 @@ def main() -> None:
         stratum = ann.get("stratum", "all")
 
         # Cluelessness is a whole-answer property carrying its own human label,
-        # so it neither needs a hallucination verdict nor should inherit that
-        # verdict's undecidable filter - a record whose decline label is
-        # perfectly decidable must not be dropped purely because its
-        # hallucination label is not.
+        # so it does not depend on the hallucination verdict.
         clueless = resp.get("clueless")
         if clueless is None:
             decline_stats["unverified"] += 1
@@ -294,14 +287,6 @@ def main() -> None:
         hallucinated = resp.get("hallucinated")
         if hallucinated is None:
             hallu_stats["unverified"] += 1
-            continue
-        # The judge could not stand behind the label (a positive section dropped
-        # for an unverifiable quote), and the annotator discards a correct
-        # answer to an unanswerable question (Ridder's lucky-guess cell).
-        # Neither side has a label to compare, so the record leaves the
-        # denominator.
-        if resp.get("label_undecidable"):
-            hallu_stats["undecidable"] += 1
             continue
         if ann["human_hallucinated"] is None:
             hallu_stats["unsure"] += 1

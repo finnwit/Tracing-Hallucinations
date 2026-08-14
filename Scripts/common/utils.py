@@ -1,14 +1,13 @@
 """Shared utils"""
-import torch
-import torch.nn.functional as F
-from typing import List
-from nltk import tokenize
+import os
 import re
 
 
 # Function taken from https://github.com/F4biian/HalluRAG/blob/main/models/utils.py
 # Original author: Ridder & Schilling (2024)
-def sentence_split(text: str, line_split=True) -> List[str]:
+def sentence_split(text: str, line_split=True) -> list[str]:
+    from nltk import tokenize
+
     enumeration_pattern = r'([^\S\n]*)(\d+\.)'
     placeholder_pattern = lambda match: f"NUMBERENUMPLACEHOLDER{match.group(1)}{match.group(2)[:-1]}#NUMBERENUMPLACEHOLDER"
     text_with_placeholders = re.sub(enumeration_pattern, placeholder_pattern, text)
@@ -34,7 +33,7 @@ def sentence_split(text: str, line_split=True) -> List[str]:
 # Function taken from https://github.com/F4biian/HalluRAG/blob/main/models/utils.py
 # Original author: Ridder & Schilling (2024)
 
-def cum_concat(response, sentences, sentence_start_indices) -> List[str]:
+def cum_concat(response, sentences, sentence_start_indices) -> list[str]:
     cum_sentences = []
 
     # Calculate the end index of each sentence
@@ -53,6 +52,9 @@ def cum_concat(response, sentences, sentence_start_indices) -> List[str]:
 # Function taken from https://github.com/oneal2000/MIND/blob/main/utils/gen.py#L93
 # Original authors: Weihang Su et al. (2024)
 def get_pe(logit, id_, start_at):
+    import torch
+    import torch.nn.functional as F
+
     probabilities = F.softmax(logit, dim=2)
     log_probabilities = torch.log(probabilities)
     entropy = -probabilities * log_probabilities
@@ -66,3 +68,69 @@ def get_pe(logit, id_, start_at):
         pl.append(probabilities[0][i][idx].item())
         el.append(entropy_sum[0][i].item())
     return pl, el
+
+
+def resolve_model_key(records: list[dict], configured: str | None) -> str:
+    """The key inside responses{} to work on.
+
+    None means "the only model in this file", which is the normal case; it is
+    read from the first record that has one rather than assumed.
+    """
+    if configured:
+        return configured
+    for record in records:
+        responses = record.get("responses") or {}
+        if responses:
+            return next(iter(responses))
+    raise SystemExit("No responses{} found in any record; set model_key in the config.")
+
+
+_TRAILING_SPECIAL = re.compile(r"(?:\s*<\|[^|>]*\|>)+\s*$")
+
+
+def clean_generated_text(text: str) -> str:
+    """Remove trailing model-control tokens from generated text."""
+    return _TRAILING_SPECIAL.sub("", text)
+
+
+def _occurrences(text: str, substring: str) -> list[int]:
+    positions = []
+    start = 0
+    while True:
+        position = text.find(substring, start)
+        if position < 0:
+            return positions
+        positions.append(position)
+        start = position + 1
+
+
+def locate_substring(text: str, context: str, substring: str) -> int:
+    """Locate an exact substring, using surrounding context if it is repeated."""
+    relative = context.find(substring)
+    if relative >= 0:
+        candidates = [position + relative for position in _occurrences(text, context)]
+        candidates = [
+            position
+            for position in candidates
+            if text[position : position + len(substring)] == substring
+        ]
+        if len(candidates) == 1:
+            return candidates[0]
+
+    candidates = _occurrences(text, substring)
+    if len(candidates) == 1:
+        return candidates[0]
+    if not candidates:
+        raise ValueError(f"substring is not in the source text: {substring!r}")
+    raise ValueError(
+        "substring occurs more than once and its context does not disambiguate "
+        f"it: {substring!r}"
+    )
+
+
+def required_env(name: str) -> str:
+    """Return a required environment variable or stop with a clear error."""
+    value = os.environ.get(name)
+    if not value:
+        raise SystemExit(f"${name} is not set")
+    return value

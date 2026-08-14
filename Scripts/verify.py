@@ -10,8 +10,9 @@ import threading
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 from Scripts.common.config import config_from_cli
-from Scripts.common.io import read_jsonl, record_key, resolve_model_key, write_jsonl
+from Scripts.common.io import read_jsonl, record_key, write_jsonl
 from Scripts.common.paths import RunLayout
+from Scripts.common.utils import required_env, resolve_model_key
 from Scripts.verifier import backends, resume
 from Scripts.verifier import taxonomy_ragognizer as taxonomy
 from Scripts.verifier.judge import judge_record
@@ -29,7 +30,7 @@ def main() -> None:
         raise SystemExit(f"not set in config: {', '.join('verify.' + k for k in missing)}")
 
     model = verify.model
-    key = backends.api_key(verify.api_key_env)
+    key = required_env(verify.api_key_env)
 
     pipeline_path = layout.pick(verify.pipeline_path, layout.generated)
     output_path = layout.pick(
@@ -74,24 +75,23 @@ def main() -> None:
 
     lock = threading.Lock()
     completed = 0
-    undecidable = 0
+    failed = 0
 
     def process(record: dict) -> None:
-        nonlocal completed, undecidable
+        nonlocal completed, failed
         result = judge_record(record, model_key, call_fn, model)
         with lock:
             record["responses"][model_key].update(result)
             completed += 1
             done = completed
-            undecidable += bool(result["label_undecidable"])
+            failed += result["hallucinated"] is None
             verdict = {None: "unverified", True: "hallucinated", False: "grounded"}[
                 result["hallucinated"]
             ]
             spans = len(result["hallucination_spans"] or [])
-            flag = " [undecidable]" if result["label_undecidable"] else ""
             print(
                 f"[{done}/{total}] {record['user_prompt_index']} "
-                f"answerable={record['answerable']}: {verdict}, {spans} span(s){flag}",
+                f"answerable={record['answerable']}: {verdict}, {spans} span(s)",
                 flush=True,
             )
             if done % verify.save_interval == 0:
@@ -103,9 +103,9 @@ def main() -> None:
             future.result()
 
     write_jsonl(output_path, records)
-    usable = total - undecidable
+    verified = total - failed
     print(f"Wrote {output_path}")
-    print(f"Usable output: {usable}/{total} ({usable / total:.1%})")
+    print(f"Verified output: {verified}/{total} ({verified / total:.1%})")
 
 
 if __name__ == "__main__":

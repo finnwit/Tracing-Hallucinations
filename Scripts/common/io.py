@@ -77,16 +77,4 @@ def existing_keys(path: Path) -> set[RecordKey]:
     return {record_key(record) for record in iter_jsonl(path)}
 
 
-def resolve_model_key(records: list[dict], configured: str | None) -> str:
-    """The key inside responses{} to work on.
 
-    None means "the only model in this file", which is the normal case; it is
-    read from the first record that has one rather than assumed.
-    """
-    if configured:
-        return configured
-    for record in records:
-        responses = record.get("responses") or {}
-        if responses:
-            return next(iter(responses))
-    raise SystemExit("No responses{} found in any record; set model_key in the config.")
