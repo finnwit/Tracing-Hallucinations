@@ -7,7 +7,6 @@
 
 from __future__ import annotations
 
-import copy
 from typing import Any
 
 from Scripts.common.config import config_from_cli
@@ -75,18 +74,13 @@ def annotate_record(
         verdict = "clueless"
     else:
         verdict = "grounded"
-
-    # Keep the record exactly as it came in - including every other model's
-    # response and every field the verifier stage attached - and just hang
-    # this stage's output off the model's response under "annotate_tokens".
-    result = copy.deepcopy(record)
-    result["responses"][model_key]["annotate_tokens"] = {
+    record["responses"][model_key]["annotate_tokens"] = {
         "verdict": verdict,
         "generated_text": text,
         "spans": spans,
         **token_data,
     }
-    return result
+    return record
 
 
 def main() -> None:

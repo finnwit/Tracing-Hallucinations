@@ -155,6 +155,10 @@ class RunLayout:
         return self.step_dir("03_annotate_tokens") / "token-annotations.jsonl"
 
     @property
+    def baseline_clf(self) -> Path:
+        return self.step_dir("03b_baseline_clf") / "baseline-results.jsonl"
+
+    @property
     def attribution_dir(self) -> Path:
         # A directory artifact rather than a file, so it is created eagerly:
         # circuit-tracer writes into it directly.
@@ -167,18 +171,6 @@ class RunLayout:
         path.mkdir(parents=True, exist_ok=True)
         return path
 
-    @property
-    def internal_states(self) -> Path:
-        """Step 5 output: one CEV/IAV row per sentence of every annotated response.
-
-        Named after the model for the same reason `generated` is: the vectors
-        are the internal states of one particular network, and a shared filename
-        would let a second model's states be read as if they were the first's.
-        """
-        return (
-            self.step_dir("05_internal_states")
-            / f"internal-states-{slugify(self.cfg.model.name)}.npz"
-        )
 
     @staticmethod
     def sentence_index(states_path: Path) -> Path:

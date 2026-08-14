@@ -2,53 +2,28 @@ from __future__ import annotations
 
 import re
 
+from Scripts.common.utils import sentence_split
+
 Section = tuple[int, int, str]
 
 TRAILING_SPECIAL = re.compile(r"(?:\s*<\|[^|>]*\|>)+\s*$")
-CLOSERS = "\"')]”’»"
-ABBREV = {
-    "mr", "mrs", "ms", "dr", "st", "no", "vs", "jr", "sr", "etc", "e.g", "i.e",
-    "al", "prof", "approx", "inc", "ltd", "co", "fig", "vol", "pp", "ca",
-}
 
 
 def split_sections(text: str, min_len: int = 25) -> list[Section]:
     body = TRAILING_SPECIAL.sub("", text)
-    cuts: list[int] = []
-    i, n = 0, len(body)
-    while i < n:
-        if body[i] in ".!?":
-            j = i + 1
-            while j < n and body[j] in CLOSERS:
-                j += 1
-            if j >= n or body[j].isspace():
-                tail = re.search(r"([A-Za-z.]+)\.$", body[: i + 1])
-                if not (tail and tail.group(1).lower().rstrip(".") in ABBREV):
-                    cuts.append(j)
-            i = j
-        elif body[i] == "\n":
-            cuts.append(i)
-            i += 1
-        else:
-            i += 1
-    if not cuts or cuts[-1] < n:
-        cuts.append(n)
-
     sections: list[Section] = []
-    start = 0
-    for cut in cuts:
-        seg = body[start:cut]
-        if not seg.strip():
-            start = cut
+    cursor = 0
+    for sentence in sentence_split(body):
+        start = body.find(sentence, cursor)
+        if start < 0:
             continue
-        s = start + (len(seg) - len(seg.lstrip()))
-        e = cut - (len(seg) - len(seg.rstrip()))
-        if sections and (e - s) < min_len:
+        end = start + len(sentence)
+        cursor = end
+        if sections and len(sentence) < min_len:
             prev_start = sections[-1][0]
-            sections[-1] = (prev_start, e, body[prev_start:e])
+            sections[-1] = (prev_start, end, body[prev_start:end])
         else:
-            sections.append((s, e, body[s:e]))
-        start = cut
+            sections.append((start, end, sentence))
     return sections
 
 

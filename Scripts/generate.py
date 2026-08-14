@@ -78,11 +78,8 @@ def main() -> None:
     out_path = layout.pick(cfg.generate.output_path, layout.generated)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     layout.snapshot_config()
-    
+
     done = existing_keys(out_path)
-
-    pbar = tqdm(total=len(all_prompts), desc=str(llm))
-
 
     with out_path.open("a", encoding="utf-8") as file:
         for dataset_chunk in stream_dataset(cfg.dataset.name, cfg.dataset.split):
