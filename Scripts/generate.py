@@ -1,5 +1,6 @@
 """Generate model answers for the configured dataset."""
 
+import hashlib
 from typing import Any
 
 from Scripts.common.config import config_from_cli
@@ -15,6 +16,23 @@ def stream_dataset(dataset: str, split: str):
     from datasets import load_dataset
 
     return load_dataset(dataset, split=split, streaming=True)
+
+
+def assign_split(
+    dataset_data: dict[str, Any],
+    validation_fraction: float,
+    split_seed: int,
+) -> str:
+    """Split a record into val or test, from its identity instead of its
+    position, so reordering the JSONL never moves a record between the two."""
+    key = (
+        f"{dataset_data.get('user_prompt_index')}|"
+        f"{bool(dataset_data.get('answerable'))}|{split_seed}"
+    )
+    digest = hashlib.sha256(key.encode("utf-8")).digest()
+    draw = int.from_bytes(digest[:8], "big") / 2**64
+    return "val" if draw < validation_fraction else "test"
+
 
 def build_output(
     dataset_data: dict[str, Any],
@@ -39,6 +57,13 @@ def build_output(
             "source_chunk_index": source_chunk_index,
         }
 
+
+    prompt_chunks = chunks if bool(dataset_data.get("answerable")) else (
+        details.get("unanswerable_chunks") or []
+    )
+    chunk_chars = [len(chunk.get("text") or "") for chunk in prompt_chunks]
+    template_details = details.get("template_details") or {}
+
     source_responses = dataset_data.get("responses") or {}
     model_key = model_name.rsplit("/", 1)[-1]
     record = {
@@ -51,6 +76,13 @@ def build_output(
         "category": dataset_data.get("category"),
         "tags": dataset_data.get("tags"),
         "information_date": dataset_data.get("information_date"),
+        "amount_of_chunks": details.get("amount_of_chunks"),
+        "chunk_chars_total": sum(chunk_chars),
+        "chunk_chars_mean": (
+            round(sum(chunk_chars) / len(chunk_chars)) if chunk_chars else None
+        ),
+        "template_settings": template_details.get("settings"),
+        "template_sample_log": template_details.get("sample_log"),
         "documents": dataset_data.get("documents"),
         "documents_str": dataset_data.get("documents_str"),
         "reference_answer": source_responses.get("golden_answer"),
@@ -84,8 +116,16 @@ def main() -> None:
 
     with out_path.open("a", encoding="utf-8") as file:
         for dataset_chunk in stream_dataset(cfg.dataset.name, cfg.dataset.split):
+            split = cfg.dataset.split
+            if split == "test":
+                split = assign_split(
+                    dataset_chunk,
+                    cfg.baseline_clf.validation_fraction,
+                    cfg.baseline_clf.split_seed,
+                )
+
             key = (
-                cfg.dataset.split,
+                split,
                 dataset_chunk.get("user_prompt_index"),
                 bool(dataset_chunk.get("answerable")),
             )
@@ -94,13 +134,7 @@ def main() -> None:
 
             generated, prompt = model.generate_text(dataset_chunk["rag_prompt"])
 
-            # Upstream searches from 0 for every sentence, so a repeated sentence
-            # ("I don't know.", list boilerplate) resolves to its first occurrence
-            # and cum_concat then builds a truncated prefix. Search from a cursor.
-            # sentence_split strips and round-trips the enumeration placeholders,
-            # so a sentence is not guaranteed to be a literal substring; drop the
-            # ones that are not, from both lists, since cum_concat pairs them by
-            # position.
+ 
             split_sentence = []
             sentence_start_indices = []
             cursor = 0
@@ -132,7 +166,7 @@ def main() -> None:
                 cfg.model.name,
                 cfg.model.max_new_tokens,
                 cfg.dataset.name,
-                cfg.dataset.split,
+                split,
                 internal_states
             )
             append_jsonl(out_path, record, file)
