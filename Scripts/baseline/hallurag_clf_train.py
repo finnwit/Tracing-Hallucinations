@@ -27,13 +27,20 @@ from Scripts.common.io import iter_jsonl, write_jsonl
 from Scripts.common.paths import RunLayout
 from Scripts.verifier import taxonomy_ragognizer as taxonomy
 
-def load_data(model_name: str, state_names: str, split_names: list[str],path: Path) -> dict[str, dict]:
+def load_data(model_name: str, state_names: str, split_names: list[str],path: Path, cat_left_out: list) -> dict[str, dict]:
     splits = {name: {"X": [], "y": [], "traits": []} for name in split_names}
     model_key = model_name.split("/")[1]
     names = [name.strip() for name in state_names.split("&")]
 
+    b_check_cat = True if cat_left_out != None else False
+
+
     for line in iter_jsonl(path):
         split = line.get("split")
+        if b_check_cat and split in ["train", "validation"] and line["category"] in cat_left_out:
+            continue
+        if b_check_cat and split == "test" and line["category"] not in cat_left_out:
+            continue
         split_data = splits[split]
         response = line["responses"][model_key]
         sample_log = line.get("template_sample_log") or {}
@@ -69,9 +76,9 @@ def load_data(model_name: str, state_names: str, split_names: list[str],path: Pa
     }
 
 
-def run(cfg, path, states, shuffle, checkpoints, index, random=False) -> list[dict]:
+def run(cfg, path, states, shuffle, checkpoints, index, random=False, cat_left_out: list= None) -> list[dict]:
     split_names = cfg.baseline_clf.split_names
-    splits = load_data(cfg.model.name, states, split_names, path)
+    splits = load_data(cfg.model.name, states, split_names, path, cat_left_out)
 
     X_train, y_train = splits["train"]["X"], splits["train"]["y"]
     X_val, y_val = splits["validation"]["X"], splits["validation"]["y"]
@@ -102,9 +109,16 @@ def run(cfg, path, states, shuffle, checkpoints, index, random=False) -> list[di
     test_dataset = TensorDataset(X_test_tensor, y_test_tensor)
     test_loader = DataLoader(test_dataset, batch_size=cfg.baseline_clf.eval_batch_size)
 
+    if shuffle:
+        mode = "shuffled"
+    elif cat_left_out:
+        mode = f"cat-out-{'-'.join(cat_left_out)}"
+    else:
+        mode = "normal"
     common_result = {
         "feature_set": states,
-        "shuffled_labels": shuffle
+        "shuffled_labels": shuffle,
+        "cat_left_out": cat_left_out,
     }
     if random:
         for seed in cfg.baseline_clf.random_classifier_seeds:
@@ -120,7 +134,6 @@ def run(cfg, path, states, shuffle, checkpoints, index, random=False) -> list[di
             run_results.append(random_result)
             print(f"Random classifier seed {seed}: accuracy={random_results['accuracy']:.4f}")
 
-    mode = "shuffled" if shuffle else "normal"
     description = f"Feature set {index + 1} ({mode})"
     run_range = tqdm(range(cfg.baseline_clf.runs), desc=description, unit="run")
     for run_index in run_range:
@@ -197,12 +210,19 @@ def main() -> None:
     layout.snapshot_config()
 
     all_results = []
+    
     for feature_index, state_names in enumerate(baseline.internal_state_names):
+        left_out_seperate=[]
         run_args = (cfg, pipeline_path, state_names)
         normal = run(*run_args, False, checkpoint_dir, feature_index, feature_index == 0)
         shuffled = run(*run_args, True, checkpoint_dir, feature_index)
+        left_out = run(*run_args, False, checkpoint_dir, feature_index, cat_left_out=baseline.cat_left_out)
+        for category in baseline.cat_left_out:
+            left_out_seperate.extend(run(*run_args, False, checkpoint_dir, feature_index, [category]))
         all_results.extend(normal)
         all_results.extend(shuffled)
+        all_results.extend(left_out)
+        all_results.extend(left_out_seperate)
 
     write_jsonl(output_path, all_results)
     print(f"Saved {len(all_results)} comparison results to {output_path}")

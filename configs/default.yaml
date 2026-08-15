@@ -94,6 +94,7 @@ baseline_clf:
   early_stopping_patience: 30
   early_stopping_delta: 0.0
   checkpoint_path: null     # directory for best-per-run .pt checkpoints
+  cat_left_out: ["POLITICS", "SPORTS"]
 
 
 # --- step 4: circuit attribution ----------------------------------------------
