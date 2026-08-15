@@ -104,7 +104,6 @@ def main() -> None:
     #config
     cfg = config_from_cli()
     generate=cfg.generate
-    dataset=cfg.dataset
     model=cfg.model
   
     
@@ -119,7 +118,7 @@ def main() -> None:
     llm = LLM(cfg)
     done = existing_keys(out_path)
 
-    dataset = load_dataset(dataset.name, generate.split_seed)
+    dataset = load_dataset(cfg.dataset.name, generate.split_seed)
 
     
 
@@ -164,7 +163,7 @@ def main() -> None:
                     continue
                 
 
-                record = build_output(dataset_chunk,generated,prompt,model.name,model.max_new_tokens,dataset.name,split,internal_states)
+                record = build_output(dataset_chunk,generated,prompt,model.name,model.max_new_tokens,cfg.dataset.name,split,internal_states)
                 append_jsonl(out_path, record, file)
                 pbar.update()
         
