@@ -42,7 +42,7 @@ generate:
   split_seed: 42
   # null = the run layout decides (see Scripts/common/paths.py). Set a path to
   # read or write somewhere else, e.g. to reuse an older file.
-  output_path: "/scratch/tmp/fwitzenh/thesisOutput/qwen3-4b/01_generate/records-RAGognize-train-Qwen3-4B-internal-activations.jsonl"
+  output_path: null
 
 # --- step 2: LLM-judge verification -------------------------------------------
 # Neither the definition of "hallucinated" nor its prompt version is
@@ -51,7 +51,7 @@ generate:
 # grades the complete response against documents_str and returns exact spans for
 # partial hallucinations.
 verify:
-  pipeline_path: ../Tracing-Hallucination/output/01-Qwen3-4B-chunks.jsonl
+  pipeline_path: null
   output_path: null
   backend: gemini          # gemini | openai (any OpenAI-compatible endpoint)
   model: gemini-3-flash-preview
