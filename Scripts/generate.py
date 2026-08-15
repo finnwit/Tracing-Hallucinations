@@ -17,13 +17,13 @@ from tqdm import tqdm
 
 
 def load_dataset(dataset: str,seed: int):
-    from datasets import load_dataset, concatenate_datasets, DatasetDict
+    from datasets import load_dataset, DatasetDict
     import random
 
     dataset = load_dataset(dataset)
 
     # Dataset size bad split .4/.6
-    all_prompt_index= sorted(set(dataset["test"]))
+    all_prompt_index= sorted(set(dataset["test"]["user_prompt_index"]))
     random.Random(seed).shuffle(all_prompt_index)
 
     # make test new train and vice-versa. Split new train (hf test) into .5/.1 and test is .5
