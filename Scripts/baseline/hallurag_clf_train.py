@@ -1,6 +1,4 @@
 """Orchestration Script for baseline classifier HalluRAG from Ridder & Schilling (2024). 
-
-    In order to 
 """
 
 from __future__ import annotations

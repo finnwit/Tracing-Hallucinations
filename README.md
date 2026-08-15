@@ -16,7 +16,7 @@ uv sync --extra dev     # + pytest, ruff
 ```
 
 `uv sync` creates `.venv/` and installs the repo itself in editable mode, which
-is what makes `from Scripts.common.config import load_config` resolve the same
+is what makes `from Scripts.common.config import config_from_cli` resolve the same
 way from a step, from a test and from a Slurm job.
 
 Without uv (e.g. if it is not available on a cluster node):
@@ -64,7 +64,7 @@ Everything for one run lives in one folder named after `run_name`:
 $WORK/thesisOutput/<run_name>/
     config.yaml                       exact config that produced this run
     01_generate/records.jsonl         records incl. necessary_chunk
-    02_verify/verified-<verifier>-<prompt_version>.jsonl
+    02_verify/verified-<split>-<verifier>-<prompt_version>.jsonl
     03_annotate_tokens/token-annotations.jsonl
     04_circuit_trace/<index>-<answerable>/
     benchmark/human-annotations.jsonl
@@ -129,7 +129,7 @@ been ported yet — they still parse their own flags and are still named
 `01_generate.py` etc.
 
 Porting one script means: rename it to a valid module name, replace `parse_args`
-with `load_config()`, and take paths from `RunLayout` instead of building
+with `config_from_cli()`, and take paths from `RunLayout` instead of building
 defaults from `REPO_ROOT / "output"`.
 
 | now | becomes | notes |
@@ -140,9 +140,8 @@ defaults from `REPO_ROOT / "output"`.
 | `03_annotate_tokens.py` | `annotate_tokens.py` | |
 | `04_circuit_trace.py` | `circuit_trace.py` | per-example folder from `layout.attribution_example_dir()` |
 | `05_annotate_neuronpedia.py` | being replaced | no config section yet — add one when the new form is settled |
-| `annotate_human.py` | unchanged | imports `split_sections` from `verify` directly |
 | `inspect_logits.py` | unchanged | `importlib.import_module("04_...")` becomes a plain import |
 | `score_judge.py` | unchanged | |
 
-The `importlib.util.spec_from_file_location` blocks (in `annotate_human.py` and
-both test files) disappear with the renames.
+The `importlib.util.spec_from_file_location` blocks in the old test files
+disappear with the renames.
