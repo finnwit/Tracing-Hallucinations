@@ -82,11 +82,6 @@ def run(cfg, path, states, shuffle, checkpoints, index, random=False, cat_left_o
     X_val, y_val = splits["validation"]["X"], splits["validation"]["y"]
     X_test, y_test = splits["test"]["X"], splits["test"]["y"]
 
-    if shuffle:
-        rng = np.random.default_rng(cfg.baseline_clf.label_shuffle_seed)
-        rng.shuffle(y_train)
-        rng.shuffle(y_val)
-
     run_results: list[dict] = []
 
     configured_device = cfg.model.device_map
@@ -140,6 +135,16 @@ def run(cfg, path, states, shuffle, checkpoints, index, random=False, cat_left_o
         torch.manual_seed(seed)
         if torch.cuda.is_available():
             torch.cuda.manual_seed_all(seed)
+
+
+        if shuffle:
+            rng = np.random.default_rng(cfg.baseline_clf.label_shuffle_seed + run_index)
+            rng.shuffle(y_train)
+            rng.shuffle(y_val)
+            y_train_tensor = torch.tensor(y_train, dtype=torch.float32, device=device)
+            y_val_tensor = torch.tensor(y_val, dtype=torch.float32, device=device)
+            train_loader = DataLoader(TensorDataset(X_train_tensor, y_train_tensor), batch_size=train_batch_size, shuffle=True)
+            val_loader = DataLoader(TensorDataset(X_val_tensor, y_val_tensor), batch_size=cfg.baseline_clf.eval_batch_size)
 
         model = HallucinationClassifier(X_train.shape[1]).to(device)
 
