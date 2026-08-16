@@ -79,7 +79,7 @@ def main() -> None:
             failed += result["hallucinated"] is None
             
             verdict = {None: "unverified", True: "hallucinated", False: "grounded"}[result["hallucinated"]]
-            spans = len(result["hallucination_spans"])
+            spans = len(result["hallucination_spans"] or [])
             pbar.update()
             pbar.set_postfix(index=record["user_prompt_index"], answerable=record["answerable"], verdict=verdict, spans=spans, failed= failed)
             if completed % verify.save_interval == 0:
