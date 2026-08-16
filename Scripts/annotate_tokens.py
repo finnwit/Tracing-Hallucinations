@@ -14,9 +14,10 @@ from typing import Any
 from Scripts.common.config import config_from_cli
 from Scripts.common.io import iter_jsonl, write_jsonl
 from Scripts.common.paths import RunLayout
-from Scripts.common.utils import clean_generated_text
+from Scripts.common.utils import clean_generated_text, line_len
 from Scripts.verifier import taxonomy_ragognizer as taxonomy
 from Scripts.common.llm import LLM
+from tqdm import tqdm
 
 CATEGORIES = taxonomy.SPAN_CATEGORIES
 
@@ -87,14 +88,29 @@ def main() -> None:
     # Only the tokenizer is needed here; the spans come from the verified file.
     llm = LLM(cfg, only_tokenizer=True)
 
+    pbar = tqdm(total=line_len(input_path), desc="Annotating", unit="record")
+
     def annotated():
-        for record in iter_jsonl(input_path):
-            response = record["responses"].get(model_key)
-            if response is None or response["hallucinated"] is None:
-                continue
-            result = annotate_record(record, response, model_key, llm)
-            if result is not None:
-                yield result
+        skipped = 0
+        annotated_count = 0
+        try:
+            for record in iter_jsonl(input_path):
+                response = record["responses"].get(model_key)
+                if response is None or response["hallucinated"] is None:
+                    skipped += 1
+                    pbar.update(1)
+                    continue
+                result = annotate_record(record, response, model_key, llm)
+                if result is None:
+                    # Hallucinated, but no span was located in the text.
+                    skipped += 1
+                else:
+                    annotated_count += 1
+                    yield result
+                pbar.update()
+                pbar.set_postfix(annotated=annotated_count, skipped=skipped)
+        finally:
+            pbar.close()
 
     layout.snapshot_config()
     write_jsonl(output_path, annotated())

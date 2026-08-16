@@ -16,6 +16,7 @@ dependencies = [
     "openai>=1.40",        # verify.py, openai-compatible backend (uni gateway)
     "requests>=2.31",      # annotate_neuronpedia.py
     "nltk>=3.10.3",
+    "tensordict>=0.14.0",
 ]
 
 [project.optional-dependencies]

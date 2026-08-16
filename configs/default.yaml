@@ -97,6 +97,15 @@ baseline_clf:
   cat_left_out: ["POLITICS", "SPORTS"]
 
 
+# --- intermediate step 3c: transcoder activations from a plain forward pass ----
+forward:
+  pipeline_path: null       # null = this run's token annotations
+  out_path: null            # null = this run's 03c_forward/transcoder-features.jsonl
+  # Activations are tensors, so they go to one .pt per example next to the JSONL
+  # and each record keeps the path instead of the numbers.
+  features_dir: null
+
+
 # --- step 4: circuit attribution ----------------------------------------------
 circuit_tracing:
   pipeline_path: null

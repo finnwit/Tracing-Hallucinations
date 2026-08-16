@@ -147,3 +147,13 @@ def required_env(name: str) -> str:
     if not value:
         raise SystemExit(f"${name} is not set")
     return value
+
+def line_len(path) -> int:
+    """Fast way to calc lines of json
+    """
+    import subprocess
+
+    result = subprocess.run(
+        ["wc", "-l", str(path)], capture_output=True, text=True, check=True
+    )
+    return int(result.stdout.split()[0])

@@ -136,6 +136,15 @@ class RunLayout:
         return self.step_dir("03b_baseline_clf") / "baseline-results.jsonl"
 
     @property
+    def transcoder_features(self) -> Path:
+        return self.step_dir("03c_forward") / "transcoder-features.jsonl"
+
+    @property
+    def transcoder_features_dir(self) -> Path:
+        # Directory artifact: the per-example .pt files the JSONL points at.
+        return self.step_dir("03c_forward", create=True) / "features"
+
+    @property
     def attribution_dir(self) -> Path:
         # A directory artifact rather than a file, so it is created eagerly:
         # circuit-tracer writes into it directly.
