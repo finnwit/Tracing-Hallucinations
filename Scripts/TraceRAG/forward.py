@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from Scripts.common.config import Config, config_from_cli
 from Scripts.common.paths import RunLayout
-from Scripts.common.io import iter_jsonl, write_jsonl
+from Scripts.common.io import append_jsonl, existing_keys, iter_jsonl, record_key
 from Scripts.common.utils import line_len
 
 from collections.abc import Iterator
@@ -44,13 +44,18 @@ def annotated(
     features_dir: Path,
     out_path: Path,
     total: int | None = None,
+    done: set | None = None,
 ) -> Iterator[dict]:
+    done = done or set()
 
     features_dir.mkdir(parents=True, exist_ok=True)
-    pbar = tqdm(total=total, desc="Forward", unit="record")
+    pbar = tqdm(total=total, initial=len(done), desc="Forward", unit="record")
 
     try:
         for record in records:
+            if record_key(record) in done:
+                continue
+
             response = record["responses"][model_key]
             if response is None:
                 pbar.update()
@@ -107,12 +112,17 @@ def main() -> None:
     )
 
     layout.snapshot_config()
-    write_jsonl(
-        out_path,
-        annotated(
-            model, records, model_key, features_dir, out_path, line_len(in_path)
-        ),
-    )
+
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    done = existing_keys(out_path)
+    if done:
+        print(f"resuming: {len(done)} records already in {out_path}", flush=True)
+
+    with out_path.open("a", encoding="utf-8") as handle:
+        for record in annotated(
+            model, records, model_key, features_dir, out_path, line_len(in_path), done
+        ):
+            append_jsonl(out_path, record, handle)
 
 
 if __name__ == "__main__":

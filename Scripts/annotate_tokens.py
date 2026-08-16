@@ -96,7 +96,7 @@ def main() -> None:
         try:
             for record in iter_jsonl(input_path):
                 response = record["responses"].get(model_key)
-                if response is None or response["hallucinated"] is None:
+                if response is None or response.get("hallucinated") is None:
                     skipped += 1
                     pbar.update(1)
                     continue
