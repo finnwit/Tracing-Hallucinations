@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field, model_validator
 
 NAME = "Ragognize"
 VERSION = "v1"
-SPAN_CATEGORIES = ("hallucination")
+SPAN_CATEGORIES = ("hallucination",)
 
 
 class Hallucination(BaseModel):
