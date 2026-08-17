@@ -6,17 +6,13 @@ from Scripts.common.io import append_jsonl, existing_keys, iter_jsonl, record_ke
 from Scripts.common.utils import line_len
 
 from collections.abc import Iterator
-from functools import partial
 from pathlib import Path
 
 import torch
 from tqdm import tqdm
 from circuit_tracer import ReplacementModel
-from circuit_tracer.transcoder import SingleLayerTranscoder, TranscoderSet
 import huggingface_hub
 from transformer_lens import loading_from_pretrained as tl_loading
-
-DECODER_CHUNK_SIZE = 16_384
 
 
 def gen_model(model_name: str, transcoder_name: str, dtype: str, backend: str):
@@ -42,7 +38,7 @@ def example_id(record: dict) -> str:
 
 
 def validate_resume(out_path: Path, model_key: str) -> None:
-    """Do not silently skip records produced before error vectors were added."""
+    """Do not skip records that were written before error vectors were added."""
     for record in iter_jsonl(out_path):
         response = record["responses"][model_key]
         relative_path = response.get("transcoder_error_vectors")
@@ -53,87 +49,16 @@ def validate_resume(out_path: Path, model_key: str) -> None:
             )
 
 
-def reconstruct_sparse(
-    transcoder: SingleLayerTranscoder,
-    features: torch.Tensor,
-    inputs: torch.Tensor,
-) -> torch.Tensor:
-    """Decode active features without constructing all attribution vectors."""
-    positions, feature_ids = features.indices()
-    values = features.values()
-    reconstruction = torch.zeros(
-        features.shape[0],
-        transcoder.d_model,
-        dtype=features.dtype,
-        device=features.device,
-    )
-
-    for start in range(0, features._nnz(), DECODER_CHUNK_SIZE):
-        stop = min(start + DECODER_CHUNK_SIZE, features._nnz())
-        decoders = transcoder._get_decoder_vectors(feature_ids[start:stop])
-        decoders.mul_(values[start:stop, None])
-        reconstruction.index_add_(0, positions[start:stop], decoders)
-        del decoders
-
-    if transcoder.W_skip is not None:
-        reconstruction.add_(transcoder.compute_skip(inputs))
-    return reconstruction.add_(transcoder.b_dec)
-
-
 def get_activations_and_errors(
     model: ReplacementModel,
     input_ids: torch.Tensor,
 ) -> tuple[torch.Tensor, torch.Tensor]:
-    """Collect sparse features and dense errors during one model forward."""
-    if not isinstance(model.transcoders, TranscoderSet):
-        raise TypeError("forward error collection requires a per-layer TranscoderSet")
-
-    n_layers = len(model.transcoders)
-    feature_layers: list[torch.Tensor | None] = [None] * n_layers
-    error_layers: list[torch.Tensor | None] = [None] * n_layers
-    pending: dict[int, torch.Tensor] = {}
-    hooks = []
-
-    def collect_features(acts, _hook, layer: int):
-        inputs = acts.squeeze(0)
-        dense = model.transcoders[layer].encode(inputs)
-        dense[model.zero_positions] = 0
-        sparse = dense.to_sparse().coalesce()
-        del dense
-
-        pending[layer] = reconstruct_sparse(model.transcoders[layer], sparse, inputs)
-        feature_layers[layer] = sparse.detach().cpu()
-        return acts
-
-    def collect_errors(acts, _hook, layer: int):
-        errors = acts.squeeze(0) - pending.pop(layer)
-        errors[model.zero_positions] = 0
-        error_layers[layer] = errors.detach().cpu()
-        return acts
-
-    for layer in range(n_layers):
-        hooks.extend(
-            [
-                (
-                    f"blocks.{layer}.{model.feature_input_hook}",
-                    partial(collect_features, layer=layer),
-                ),
-                (
-                    f"blocks.{layer}.{model.feature_output_hook}",
-                    partial(collect_errors, layer=layer),
-                ),
-            ]
-        )
-
-    with torch.inference_mode():
-        model.run_with_hooks(input_ids, fwd_hooks=hooks, return_type=None)
-
-    if pending or any(item is None for item in feature_layers + error_layers):
-        raise RuntimeError("not all transcoder hooks ran")
-
-    features = torch.stack(feature_layers).coalesce()  # type: ignore[arg-type]
-    errors = torch.stack(error_layers)  # type: ignore[arg-type]
-    return features, errors
+    """Use circuit-tracer's attribution setup to compute features and error nodes."""
+    attribution = model.setup_attribution(input_ids)
+    activations = attribution.activation_matrix.detach().to("cpu").coalesce()
+    error_vectors = attribution.error_vectors.detach().to("cpu")
+    del attribution
+    return activations, error_vectors
 
 
 def annotated(
@@ -171,7 +96,7 @@ def annotated(
                 activations, error_vectors = get_activations_and_errors(model, input_ids)
             except Exception as error:
                 raise RuntimeError(
-                    f"forward hooks failed for example {example_id(record)}"
+                    f"attribution setup failed for example {example_id(record)}"
                 ) from error
 
             torch.save(activations, feature_path)
@@ -186,6 +111,8 @@ def annotated(
             response["transcoder_features_tokens"] = int(input_ids.shape[-1])
 
             del activations, error_vectors
+            if torch.cuda.is_available():
+                torch.cuda.empty_cache()
 
             pbar.update()
             pbar.set_postfix(tokens=response["transcoder_features_tokens"])
@@ -205,21 +132,22 @@ def main() -> None:
     out_path = layout.pick(forward.out_path, layout.transcoder_features)
     features_dir = layout.pick(forward.features_dir, layout.transcoder_features_dir)
 
+
     model_cfg = cfg.model
     model_key = cfg.model_key or model_cfg.name.split("/")[-1]
     records = iter_jsonl(in_path)
-
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    done = existing_keys(out_path)
-    if done:
-        validate_resume(out_path, model_key)
-        print(f"resuming: {len(done)} records already in {out_path}", flush=True)
 
     model = gen_model(
         model_cfg.name, model_cfg.transcoder_set, model_cfg.dtype, model_cfg.backend
     )
 
     layout.snapshot_config()
+
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    done = existing_keys(out_path)
+    if done:
+        validate_resume(out_path, model_key)
+        print(f"resuming: {len(done)} records already in {out_path}", flush=True)
 
     with out_path.open("a", encoding="utf-8") as handle:
         for record in annotated(
