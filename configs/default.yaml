@@ -101,8 +101,8 @@ baseline_clf:
 forward:
   pipeline_path: null       # null = this run's token annotations
   out_path: null            # null = this run's 03c_forward/transcoder-features.jsonl
-  # Activations are tensors, so they go to one .pt per example next to the JSONL
-  # and each record keeps the path instead of the numbers.
+  # Sparse activations and dense error vectors go to separate .pt files per
+  # example; each record keeps both paths instead of the numbers.
   features_dir: null
 
 
