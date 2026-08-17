@@ -73,6 +73,3 @@ def existing_keys(path: Path) -> set[RecordKey]:
     if not path.exists():
         return set()
     return {record_key(record) for record in iter_jsonl(path)}
-
-
-

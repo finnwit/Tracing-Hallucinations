@@ -145,6 +145,10 @@ class RunLayout:
         return self.step_dir("03c_forward", create=True) / "features"
 
     @property
+    def tensor_statistics(self) -> Path:
+        return self.step_dir("03c_forward") / "tensor-statistics.pt"
+
+    @property
     def attribution_dir(self) -> Path:
         # A directory artifact rather than a file, so it is created eagerly:
         # circuit-tracer writes into it directly.

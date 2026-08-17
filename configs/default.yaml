@@ -106,6 +106,12 @@ forward:
   features_dir: null
 
 
+# --- statistics derived from step 3c ------------------------------------------
+tensor_statistics:
+  pipeline_path: null       # null = this run's transcoder-features.jsonl
+  output_path: null         # null = this run's 03c_forward/tensor-statistics.pt
+
+
 # --- step 4: circuit attribution ----------------------------------------------
 circuit_tracing:
   pipeline_path: null

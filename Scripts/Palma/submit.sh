@@ -29,9 +29,8 @@ mkdir -p "$LOG_DIR"
 # attribution is the memory-hungry one.
 case "$STEP" in
   generate|baseline/hallurag_clf_train) RES=(--partition=gpu4090 --gres=gpu:1 --mem=32G --time=08:00:00 --cpus-per-task=4) ;;
-  circuit_tracing) RES=(--partition=gpuh200 --gres=gpu:1 --mem=144G --time=10:00:00 --cpus-per-task=4) ;;
-  TraceRAG/forward)
-                   RES=(--partition=requeue-gpu --gres=gpu:a40:1 --constraint=a40 --mem=48G --time=24:00:00 --cpus-per-task=4 --requeue) ;;
+  circuit_tracing|TraceRAG/forward) RES=(--partition=gpuh200 --gres=gpu:1 --mem=144G --time=10:00:00 --cpus-per-task=4) ;;
+  TraceRAG/tensor_statistics) RES=(--partition=normal --mem=16G --time=24:00:00 --cpus-per-task=4) ;;
   inspect_logits)  RES=(--partition=gpu3090 --gres=gpu:1 --mem=32G --time=00:30:00 --cpus-per-task=4) ;;
   annotate_tokens) RES=(--partition=normal --mem=16G --time=01:00:00 --cpus-per-task=2) ;;
   verify|score_judge|clerp_labels)

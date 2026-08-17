@@ -154,4 +154,4 @@ class LLM:
 
     def _mlp_percentile_layer_last_token(self, percentile: float) -> List[float]:
         max_layer_index = len(self.model.model.layers)-1
-        return self.model.model.layers[int(max_layer_index * percentile)].mlp.activation_values_from_inserted_code.clone().detach().squeeze()[-1].tolist()
+        return self.model.model.layers[int(max_layer_index * percentile)].mlp.activation_values_from_inserted_code.clone().detach().squeeze()[-3].tolist()

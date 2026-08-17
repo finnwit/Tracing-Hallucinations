@@ -221,7 +221,7 @@ def main() -> None:
         shuffled = run(*run_args, True, checkpoint_dir, feature_index)
         left_out = run(*run_args, False, checkpoint_dir, feature_index, cat_left_out=baseline.cat_left_out)
         for category in baseline.cat_left_out:
-            left_out_seperate.extend(run(*run_args, False, checkpoint_dir, feature_index, [category]))
+            left_out_seperate.extend(run(*run_args, False, checkpoint_dir, feature_index, random=False, cat_left_out=[category]))
         all_results.extend(normal)
         all_results.extend(shuffled)
         all_results.extend(left_out)
