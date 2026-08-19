@@ -145,6 +145,16 @@ class RunLayout:
         return self.step_dir("03c_forward", create=True) / "features"
 
     @property
+    def tree_dir(self) -> Path:
+        """Directory for the fitted tree, rules, metrics, and feature metadata."""
+        return self.step_dir("03e_trace_tree", create=True)
+
+    @property
+    def tree_cache(self) -> Path:
+        """Cached prompt-level activations consumed by the decision tree."""
+        return self.tree_dir / "prompts.pt"
+
+    @property
     def tensor_statistics(self) -> Path:
         return self.step_dir("03c_forward") / "tensor-statistics.pt"
 

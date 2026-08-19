@@ -49,7 +49,8 @@ def train_model(
     not_improved_streak = 0
 
     for epoch in range(epochs):
-        print()
+        if verbose:
+            print()
         model.train()
         total_correct = 0
         total_samples = 0
