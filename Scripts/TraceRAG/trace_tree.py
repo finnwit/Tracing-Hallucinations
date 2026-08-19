@@ -91,8 +91,9 @@ def load_data(activations: list[PromptActivations]) -> tuple:
     X_val = []
     y_val = []
     for prompt in activations:
-        feature_columns, counts = np.unique(prompt.activations.indices, return_counts=True)
-        rates = csr_matrix((counts.astype(np.float32) / prompt.activations.shape[0], (np.zeros(len(feature_columns), dtype=np.int32), feature_columns)), shape=(1, prompt.activations.shape[1]))
+        generated = prompt.activations[prompt.generated_text_start :]
+        feature_columns, counts = np.unique(generated.indices, return_counts=True)
+        rates = csr_matrix((counts.astype(np.float32) / generated.shape[0], (np.zeros(len(feature_columns), dtype=np.int32), feature_columns)), shape=(1, prompt.activations.shape[1]))
         if prompt.split == "test":
             X_test.append(rates)
             y_test.append(prompt.hallucinated)
@@ -111,11 +112,13 @@ def load_data(activations: list[PromptActivations]) -> tuple:
     y_val = np.array(y_val, dtype=np.int8)
     return X_train, y_train, X_val, y_val, X_test, y_test
 
-def calculate_stats(selected_per_run: list[list[int]], cache: list[PromptActivations], cfg: Config, out_path, n_features: int) -> None:
+def calculate_stats(selected_per_run: list[list[int]], cache: list[PromptActivations], cfg: Config, out_path, n_features: int, X_train, y_train) -> None:
     n_runs = len(selected_per_run)
     selection_counts = Counter(column for columns in selected_per_run for column in columns)
     ordered_columns = sorted(selection_counts, key=lambda column: (-selection_counts[column], column))
-    frequencies = [{"rank": rank + 1, "matrix_index": rank, "layer": int(column // n_features + cfg.keep_layers[0]), "feature": int(column % n_features), "selected_runs": selection_counts[column], "selection_frequency": selection_counts[column] / n_runs} for rank, column in enumerate(ordered_columns)]
+    grounded_rates = np.asarray(X_train[y_train == 0][:, ordered_columns].mean(axis=0)).ravel()
+    hallucinated_rates = np.asarray(X_train[y_train == 1][:, ordered_columns].mean(axis=0)).ravel()
+    frequencies = [{"rank": rank + 1, "matrix_index": rank, "layer": int(column // n_features + cfg.keep_layers[0]), "feature": int(column % n_features), "selected_runs": selection_counts[column], "selection_frequency": selection_counts[column] / n_runs, "grounded_mean_fire_rate": float(grounded_rates[rank]), "hallucinated_mean_fire_rate": float(hallucinated_rates[rank]), "fire_rate_difference": float(hallucinated_rates[rank] - grounded_rates[rank]), "higher_fire_rate": "hallucinated" if hallucinated_rates[rank] > grounded_rates[rank] else "grounded" if hallucinated_rates[rank] < grounded_rates[rank] else "equal"} for rank, column in enumerate(ordered_columns)]
     write_jsonl(out_path / "selection-frequency.jsonl", frequencies)
 
     matrix_index = {column: index for index, column in enumerate(ordered_columns)}
@@ -174,6 +177,33 @@ def calculate_stats(selected_per_run: list[list[int]], cache: list[PromptActivat
         locations.append(record)
     write_jsonl(out_path / "feature-locations.jsonl", locations)
 
+
+def screen(cfg, X_train, y_train)->np.ndarray:
+    present = (X_train > 0).astype(np.float32).tocsc()
+    # currently only if fired not how often
+    min_presence = cfg.min_presence
+    top_k = cfg.top_k
+
+    positive = y_train == 1
+    negative = y_train == 0
+    num_positive = positive.sum()
+    num_negative = negative.sum()
+
+    fired_positive = np.asarray(present[positive].sum(axis=0)).ravel()
+    fired_negative = np.asarray(present[negative].sum(axis=0)).ravel()
+
+    rates_positive = fired_positive / num_positive
+    rates_negative = fired_negative / num_negative
+    #two-proportion z-test for difference in proportions
+    pooled = (fired_positive + fired_negative) / (num_positive + num_negative)
+    se = np.sqrt(pooled * (1 - pooled) * (1 / num_positive + 1 / num_negative))
+    with np.errstate(divide="ignore", invalid="ignore"):
+        z = np.where(se > 0, (rates_positive - rates_negative) / se, 0.0)
+    z = np.where(fired_positive + fired_negative >= min_presence, z, 0.0)
+
+    order = np.argsort(-np.abs(z))[:top_k]
+    return np.sort(order[np.abs(z[order]) > 0])
+
 def run(cfg: Config, cache, out_path) -> None:
 
     X_train, y_train, X_val, y_val, X_test, y_test = load_data(cache)
@@ -185,18 +215,24 @@ def run(cfg: Config, cache, out_path) -> None:
         random = np.random.default_rng(cfg.random_seed + run_index)
         bootstrap_rows = np.concatenate([random.choice(np.flatnonzero(y_train == label), size=np.count_nonzero(y_train == label), replace=True) for label in np.unique(y_train)])
         random.shuffle(bootstrap_rows)
+
+        screened = screen(cfg, X_train[bootstrap_rows], y_train[bootstrap_rows])
+
         clf = DecisionTreeClassifier(max_depth=cfg.max_depth, class_weight="balanced", min_samples_leaf=cfg.min_samples_leaf, random_state=cfg.random_seed + run_index, ccp_alpha=cfg.ccp_alpha)
-        clf.fit(X_train[bootstrap_rows], y_train[bootstrap_rows])
-        train_score = clf.score(X_train, y_train)
-        val_score = clf.score(X_val, y_val)
-        test_score = clf.score(X_test, y_test)
-        val_average_precision = average_precision_score(y_val, clf.predict_proba(X_val)[:, 1])
-        test_average_precision = average_precision_score(y_test, clf.predict_proba(X_test)[:, 1])
-        test_balanced_accuracy = balanced_accuracy_score(y_test, clf.predict(X_test))
+        clf.fit(X_train[bootstrap_rows][:, screened], y_train[bootstrap_rows])
+        train_score = clf.score(X_train[:, screened], y_train)
+        val_score = clf.score(X_val[:, screened], y_val)
+        test_score = clf.score(X_test[:, screened], y_test)
+        val_average_precision = average_precision_score(y_val, clf.predict_proba(X_val[:, screened])[:, 1])
+        test_average_precision = average_precision_score(y_test, clf.predict_proba(X_test[:, screened])[:, 1])
+        test_balanced_accuracy = balanced_accuracy_score(y_test, clf.predict(X_test[:, screened]))
         n_features = X_train.shape[1] // (cfg.keep_layers[1] - cfg.keep_layers[0] + 1)
-        columns = sorted({int(column) for column in clf.tree_.feature if column >= 0})
+
+        columns = sorted({int(screened[column]) for column in clf.tree_.feature if column >= 0})
         selected_per_run.append(columns)
-        features = [{"layer": int(column // n_features + cfg.keep_layers[0]), "feature": int(column % n_features)} for column in columns]
+        grounded_rates = np.asarray(X_train[y_train == 0][:, columns].mean(axis=0)).ravel()
+        hallucinated_rates = np.asarray(X_train[y_train == 1][:, columns].mean(axis=0)).ravel()
+        features = [{"layer": int(column // n_features + cfg.keep_layers[0]), "feature": int(column % n_features), "grounded_mean_fire_rate": float(grounded_rate), "hallucinated_mean_fire_rate": float(hallucinated_rate), "fire_rate_difference": float(hallucinated_rate - grounded_rate), "higher_fire_rate": "hallucinated" if hallucinated_rate > grounded_rate else "grounded" if hallucinated_rate < grounded_rate else "equal"} for column, grounded_rate, hallucinated_rate in zip(columns, grounded_rates, hallucinated_rates)]
         results.append({"run": run_index, "train_score": float(train_score), "val_score": float(val_score), "test_score": float(test_score), "val_average_precision": float(val_average_precision), "test_average_precision": float(test_average_precision), "test_balanced_accuracy": float(test_balanced_accuracy), "test_hallucination_rate": float(y_test.mean()), "features": features})
 
         progress.set_postfix(
@@ -207,7 +243,7 @@ def run(cfg: Config, cache, out_path) -> None:
             }
         )
     write_jsonl(out_path / "tree-results.jsonl", results)
-    calculate_stats(selected_per_run, cache, cfg, out_path, n_features)
+    calculate_stats(selected_per_run, cache, cfg, out_path, n_features, X_train, y_train)
 
 def main() -> None:
     cfg = config_from_cli(__doc__)
