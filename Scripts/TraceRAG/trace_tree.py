@@ -1,3 +1,4 @@
+"""Decision Tree to help with finding relevant sparse transcoder features for hallucination detection. Meinshasuen & Bühlmann"""
 from __future__ import annotations
 from collections import Counter
 from itertools import combinations
@@ -54,6 +55,8 @@ def check_cache(cfg: Config, model_key: str, in_path: str, transcoder_path: str,
 
             features = torch.load(os.path.join(transcoder_path, os.path.basename(response["transcoder_features"])), map_location="cpu", weights_only=True).coalesce()
 
+            values = features.values()
+            print("neg:", (values < 0).sum().item(), "| total:", values.numel())
             layer, position, feature = features.indices()
             values = features.values()
             _, n_positions, n_features = features.shape
