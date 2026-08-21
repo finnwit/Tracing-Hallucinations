@@ -49,9 +49,7 @@ def main() -> None:
     def is_targeted(example_search: dict) -> bool:
         return example_search["annotate_tokens"].get("verdict") == "targeted"
 
-    def find_counterpart(
-        hallucination_index: int, hallucination_type: str, hallucination_length: int
-    ) -> bool:
+    def find_counterpart(hallucination_index: int,hallucination_type: str,hallucination_length: int,example_key: tuple[int, bool]) -> bool:
       
         position_fraction = hallucination_index / hallucination_length if hallucination_length else 0.0
 
@@ -68,7 +66,6 @@ def main() -> None:
                 radius = tolerance * grounded_length
                 window_start = max(0, int(center - radius))
                 window_end = min(grounded_length, int(center + radius) + 1)
-
                 doc = doc_for(example_search)
                 tokens = [
                     [start, end, example_search["generated_text"][start:end]]
@@ -99,22 +96,32 @@ def main() -> None:
                                 "text": token[2],
                             }
                             example_search["annotate_tokens"]["verdict"] = "targeted"
+                            example_search["annotate_tokens"]["hall_counterpart"] = example_key
+                            example_search["annotate_tokens"]["radius"]=radius
                             return True
         return False
 
 
     pbar = tqdm(total=len(grounded_records), desc="Targeting grounded examples", unit="match")
     made_progress = True
+
+    no_target_found = set()
+
     while made_progress and any(not is_targeted(r["responses"][model]) for r in grounded_records):
         made_progress = False
         for record in hallucinated_records:
+            record_key = (record["user_prompt_index"], record["answerable"])
+            if record_key in no_target_found:
+                continue
             example = record["responses"][model]
             hallucination_type = example["hallucination_spans"][0]["start_word_type"]
             hallucination_labels = example["annotate_tokens"]["token_labels"]
             hallucination_index = hallucination_labels.index(1)
-            if find_counterpart(hallucination_index, hallucination_type, len(hallucination_labels)):
+            if find_counterpart(hallucination_index, hallucination_type, len(hallucination_labels), record_key):
                 made_progress = True
                 pbar.update(1)
+            else:
+                no_target_found.add(record_key)
     pbar.close()
 
     layout.snapshot_config()
