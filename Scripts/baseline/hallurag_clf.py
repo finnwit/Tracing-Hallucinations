@@ -2,17 +2,33 @@
 https://github.com/F4biian/HalluRAG/commit/310e27fe089aeb952357f998055769fa21f8e828/classification/hallu_clf.py
 
 Deviations in this files marked as **CHANGE**.
+
+CHANGE: upstream's plotting helpers (print_confusion_matrix,
+save_confusion_matrix_plot, save_roc_curve_plot) are dropped. Nothing here calls
+them, and they were the only reason this module imported matplotlib and seaborn.
+The curves they drew are still in the results JSONL as fpr/tpr/P/R arrays.
 """
 
+from typing import Any, Dict, Tuple
+
+import numpy as np
+import pandas as pd
 import torch
 import torch.nn as nn
+from sklearn.metrics import (
+    accuracy_score,
+    auc,
+    cohen_kappa_score,
+    confusion_matrix,
+    f1_score,
+    matthews_corrcoef,
+    precision_recall_curve,
+    precision_score,
+    recall_score,
+    roc_curve,
+)
 from torch.utils.data import DataLoader
-from typing import Tuple, Dict, Any
-from sklearn.metrics import accuracy_score, confusion_matrix, roc_curve, auc, precision_recall_curve, recall_score, precision_score, f1_score, cohen_kappa_score, matthews_corrcoef
-import numpy as np
-import matplotlib.pyplot as plt
-import seaborn as sns
-import pandas as pd
+
 
 class HallucinationClassifier(nn.Module):
     def __init__(self, input_size, dropout_p=0.15) -> None:
@@ -259,31 +275,3 @@ def load_checkpoint(filepath: str, model: nn.Module, optimizer: torch.optim.Opti
         print(f"Checkpoint loaded from {filepath}, starting from epoch {epoch}")
 
     model.eval()
-
-def print_confusion_matrix(conf_matrix: np.ndarray) -> None:
-    print("Confusion Matrix:")
-    for row in conf_matrix:
-        print("\t".join(map(str, row)))
-
-def save_confusion_matrix_plot(conf_matrix: np.ndarray, filepath: str) -> None:
-    plt.figure(figsize=(8, 6))
-    sns.set(font_scale=1.2)
-    sns.heatmap(conf_matrix, annot=True, fmt='d', cmap='Blues', cbar=False)
-    plt.xlabel('Predicted labels')
-    plt.ylabel('True labels')
-    plt.title('Confusion Matrix')
-    plt.savefig(filepath)
-    plt.close()
-
-def save_roc_curve_plot(fpr: np.ndarray, tpr: np.ndarray, roc_auc: float, filepath: str) -> None:
-    plt.figure()
-    plt.plot(fpr, tpr, color='darkorange', lw=2, label='ROC curve (area = %0.4f)' % roc_auc)
-    plt.plot([0, 1], [0, 1], color='navy', lw=2, linestyle='--')
-    plt.xlim([0.0, 1.0])
-    plt.ylim([0.0, 1.05])
-    plt.xlabel('False Positive Rate')
-    plt.ylabel('True Positive Rate')
-    plt.title('Receiver Operating Characteristic')
-    plt.legend(loc='lower right')
-    plt.savefig(filepath)
-    plt.close()

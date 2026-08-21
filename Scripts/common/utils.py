@@ -70,21 +70,6 @@ def get_pe(logit, id_, start_at):
     return pl, el
 
 
-def resolve_model_key(records: list[dict], configured: str | None) -> str:
-    """The key inside responses{} to work on.
-
-    None means "the only model in this file", which is the normal case; it is
-    read from the first record that has one rather than assumed.
-    """
-    if configured:
-        return configured
-    for record in records:
-        responses = record.get("responses") or {}
-        if responses:
-            return next(iter(responses))
-    raise SystemExit("No responses{} found in any record; set model_key in the config.")
-
-
 _TRAILING_SPECIAL = re.compile(r"(?:\s*<\|[^|>]*\|>)+\s*$")
 
 
@@ -148,12 +133,25 @@ def required_env(name: str) -> str:
         raise SystemExit(f"${name} is not set")
     return value
 
-def line_len(path) -> int:
-    """Fast way to calc lines of json
-    """
-    import subprocess
+# 8 MiB reads measured fastest on a 1 GB JSONL; 1 MiB is within 6%, mmap and a
+# `wc -l` subprocess are both roughly twice as slow.
+_COUNT_CHUNK = 8 * 1024 * 1024
 
-    result = subprocess.run(
-        ["wc", "-l", str(path)], capture_output=True, text=True, check=True
-    )
-    return int(result.stdout.split()[0])
+
+def line_len(path) -> int:
+    """Number of lines in a file, streamed in constant memory.
+
+    Used only for progress-bar totals, so it counts lines rather than parsing
+    records. Reading in chunks keeps this O(1) in memory, which is what makes it
+    safe on the multi-gigabyte artifacts: a 2 GB file costs one 8 MiB buffer.
+
+    Unlike `wc -l`, a final line with no trailing newline is counted, so the
+    total matches what iter_jsonl() will actually yield.
+    """
+    count = 0
+    last = b"\n"
+    with open(path, "rb") as f:
+        while chunk := f.read(_COUNT_CHUNK):
+            count += chunk.count(b"\n")
+            last = chunk[-1:]
+    return count + (last != b"\n")

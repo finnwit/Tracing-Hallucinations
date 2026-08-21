@@ -7,18 +7,20 @@
 
 from typing import Any
 
-from Scripts.common.config import config_from_cli
-from Scripts.common.io import append_jsonl, existing_keys
-from Scripts.common.paths import RunLayout
-from Scripts.common.utils import sentence_split, cum_concat
-from Scripts.common.llm import LLM
-
 from tqdm import tqdm
+
+from Scripts.common.config import config_from_cli
+from Scripts.common.config import model_key as config_model_key
+from Scripts.common.io import append_jsonl, existing_keys
+from Scripts.common.llm import LLM
+from Scripts.common.paths import RunLayout, resolve_paths
+from Scripts.common.utils import cum_concat, sentence_split
 
 
 def load_dataset(dataset: str,seed: int):
-    from datasets import load_dataset, DatasetDict
     import random
+
+    from datasets import DatasetDict, load_dataset
 
     dataset = load_dataset(dataset)
 
@@ -43,7 +45,10 @@ def load_dataset(dataset: str,seed: int):
 
 
 def build_output(
-    dataset_data: dict[str, Any], gen_text: str,prompt: str,model_name: str,max_new_tokens: int,dataset_name: str,split: str,internal_states) -> dict[str, Any]:
+    dataset_data: dict[str, Any], gen_text: str, prompt: str, model_name: str,
+    max_new_tokens: int, dataset_name: str, split: str, internal_states,
+    model_key: str,
+) -> dict[str, Any]:
 
 
     details = dataset_data.get("details")
@@ -51,7 +56,6 @@ def build_output(
 
     #index of what doc had right answers
     source_chunk_index = details.get("source_chunk_index")
-    necessary_chunk = None
     chunk = chunks[source_chunk_index]
 
     #strings not filled always
@@ -64,7 +68,6 @@ def build_output(
     template_details = details.get("template_details") or {}
 
     source_responses = dataset_data.get("responses") or {}
-    model_key = model_name.rsplit("/", 1)[-1]
     record = {
         "dataset": dataset_name,
         "split": split,
@@ -93,16 +96,15 @@ def build_output(
                 "sentence_data": internal_states
             },
         },
+        "necessary_chunk": necessary_chunk,
     }
-    if necessary_chunk is not None:
-        record["necessary_chunk"] = necessary_chunk
     return record
 
 
 def main() -> None:
 
     #config
-    cfg = config_from_cli()
+    cfg = config_from_cli(__doc__)
     generate=cfg.generate
     model=cfg.model
   
@@ -111,11 +113,12 @@ def main() -> None:
 
     #paths
     layout = RunLayout(cfg)
-    out_path = layout.pick(generate.output_path, layout.generated)
+    out_path = resolve_paths(layout, generate, output_path=layout.generated).output_path
     out_path.parent.mkdir(parents=True, exist_ok=True)
     layout.snapshot_config()
 
     llm = LLM(cfg)
+    model_key = config_model_key(cfg)
     done = existing_keys(out_path)
 
     dataset = load_dataset(cfg.dataset.name, generate.split_seed)
@@ -160,10 +163,17 @@ def main() -> None:
                         internal_states.append({"target": None, "cum_sentence": llm_output, "internal_states": llm.get_internal_states(dataset_chunk["rag_prompt"], llm_output)})
 
                 except RuntimeError as err:
+                    # Do not lose the record silently: an OOM on one long answer
+                    # used to vanish from the run with nothing in the log.
+                    print(f"[SKIP] {key}: {err}", flush=True)
+                    pbar.update()
                     continue
                 
 
-                record = build_output(dataset_chunk,generated,prompt,model.name,model.max_new_tokens,cfg.dataset.name,split,internal_states)
+                record = build_output(
+                    dataset_chunk, generated, prompt, model.name, model.max_new_tokens,
+                    cfg.dataset.name, split, internal_states, model_key,
+                )
                 append_jsonl(out_path, record, file)
                 pbar.update()
         

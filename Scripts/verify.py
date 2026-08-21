@@ -9,15 +9,16 @@ from __future__ import annotations
 import threading
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
+from tqdm import tqdm
+
 from Scripts.common.config import config_from_cli
+from Scripts.common.config import model_key as config_model_key
 from Scripts.common.io import read_jsonl, record_key, write_jsonl
-from Scripts.common.paths import RunLayout
+from Scripts.common.paths import RunLayout, resolve_paths
 from Scripts.common.utils import required_env
 from Scripts.verifier import backends
 from Scripts.verifier import taxonomy_ragognizer as taxonomy
 from Scripts.verifier.judge import judge_record
-
-from tqdm import tqdm
 
 
 def main() -> None:
@@ -28,17 +29,21 @@ def main() -> None:
 
     # paths
     layout = RunLayout(cfg)
-    pipeline_path = layout.pick(verify.pipeline_path, layout.generated)
-    output_path = layout.pick(verify.output_path, layout.verified(model, taxonomy.NAME, taxonomy.VERSION))
+    paths = resolve_paths(
+        layout, verify,
+        pipeline_path=layout.generated,
+        output_path=layout.verified(model, taxonomy.NAME, taxonomy.VERSION),
+    )
+    output_path = paths.output_path
 
     # check if samples are already verified
-    source_path = output_path if output_path.exists() else pipeline_path
+    source_path = output_path if output_path.exists() else paths.pipeline_path
     records = read_jsonl(source_path)
     if not records:
         raise SystemExit(f"no records in {source_path}")
 
     # The key generate.py wrote the responses under.
-    model_key = cfg.model.name.split("/")[1]
+    model_key = config_model_key(cfg)
     unverified = [ record for record in records if model_key in record.get("responses", {}) and record["responses"][model_key].get("hallucinated") is None]
 
     if verify.only_from is not None:
@@ -50,6 +55,9 @@ def main() -> None:
     unverified = unverified[: verify.limit]
 
     total = len(unverified)
+    if not total:
+        print(f"nothing to verify; every record in {source_path} already has a verdict")
+        return
     print(
         f"{total} unverified records, {verify.workers} workers "
         f"({verify.backend}: {model}, {taxonomy.NAME}/{taxonomy.VERSION}) "

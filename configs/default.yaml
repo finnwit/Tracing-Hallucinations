@@ -1,10 +1,12 @@
 # Default pipeline configuration.
 #
 # Every knob that used to be a command-line flag lives here. A step reads it with
-#   load_config()
+#   config_from_cli(__doc__)
 #
-# Unknown keys are rejected on load, so a typo fails immediately instead of
-# silently running with the default.
+# There is no schema: a key is only checked when a step reads it, and reading a
+# missing key raises and names the key, the section and the file. A misspelled
+# SECTION is therefore silently ignored - check the resolved values a step
+# prints, not just that it started.
 
 # Names the run and therefore the output folder: <output_root>/<run_name>/...
 # Change it whenever something that affects the artifacts changes (model,
@@ -26,19 +28,18 @@ model:
   # The model under study. Used for generation, for the tokenizer that must
   # match generated_text, for attribution, and for logit inspection.
   name: Qwen/Qwen3-4B
-  dtype: bfloat16  # bfloat16 | float16 | float32 - float16 on pre-Ampere GPUs
+  dtype: bfloat16  
   transcoder_set: mwhanna/qwen3-4b-transcoders
   backend: transformerlens
-  temperatur: 0
   device_map: "auto"
   max_new_tokens: 500
-# Key inside responses{} to read. null = use the first key found in the record,
-# which is what you want as long as one file holds one generating model.
-model_key: null
+# The key inside responses{} that generate.py writes and every later step reads.
+# Hard-set, not derived from model.name: deriving it disagreed across steps on
+# local paths and on names without a slash. Change it together with model.name.
+model_key: Qwen3-4B
 
 # --- step 1: generate ----------------------------------------------------------
 generate:
-  validation_fraction: 0.2  # 80% test, 20% validation
   split_seed: 42
   # null = the run layout decides (see Scripts/common/paths.py). Set a path to
   # read or write somewhere else, e.g. to reuse an older file.
@@ -161,14 +162,9 @@ forward:
   features_dir: null
 
 
-# --- statistics derived from step 3c ------------------------------------------
-tensor_statistics:
-  pipeline_path: null       # null = this run's transcoder-features.jsonl
-  output_path: null         # null = this run's 03c_forward/tensor-statistics.pt
-
-# Response-level follow-up to tensor_statistics: which features and error nodes
-# actually track hallucination once the token pseudo-replication and the
-# answerability confound are taken out.
+# Response-level follow-up to step 3c: which features and error nodes actually
+# track hallucination once the token pseudo-replication and the answerability
+# confound are taken out.
 hallucination_features:
   pipeline_path: null       # null = this run's transcoder-features.jsonl
   output_path: null         # null = this run's 03c_forward/hallucination-features.pt
@@ -245,13 +241,9 @@ inspect_logits:
   target_token_offset: 1
   top_k: 10
 
-# --- analysis: score the judge against the human benchmark ---------------------
-score_judge:
-  annotations_path: null
-  verified_path: null
-  bootstrap: 10000
-  # Matches the sampling seed so a figure quoted in the thesis reproduces exactly.
-  bootstrap_seed: 20260731
-
+# --- analysis: fetch Neuronpedia labels into a graph JSON ----------------------
 clerp_labels:
-  in_path: "/scratch/tmp/fwitzenh/thesisOutput/qwen3-4b/04_circuit_trace/555-unanswerable/555-unanswerable.json"
+  # The nodes JSON that circuit_tracing wrote, e.g.
+  # 04_circuit_trace/555-unanswerable/555-unanswerable.json. Required: the
+  # layout default is the attribution directory, not a single graph.
+  in_path: null

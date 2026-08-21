@@ -57,25 +57,13 @@ def target_token_index(annotation: dict, offset: int = 0) -> int:
     return shifted
 
 
-def _annotated_model_key(record: dict, model_key: str | None) -> str:
-    # which response in the record to read.
-    responses = record["responses"]
-    if model_key:
-        return model_key
-    for key, response in responses.items():
-        if "annotate_tokens" in response:
-            return key
-    raise ValueError(
-        f"no response with annotate_tokens in record {record.get('user_prompt_index')}; "
-        "run Scripts/annotate_tokens.py first"
-    )
-
-
-def example_from_record(
-    record: dict, model_key: str | None = None, offset: int = 0
-) -> Example:
-    model_key = _annotated_model_key(record, model_key)
+def example_from_record(record: dict, model_key: str, offset: int = 0) -> Example:
     response = record["responses"][model_key]
+    if "annotate_tokens" not in response:
+        raise ValueError(
+            f"response {model_key!r} in record {record.get('user_prompt_index')} has no "
+            "annotate_tokens; run Scripts/annotate_tokens.py first"
+        )
     annotation = response["annotate_tokens"]
     target_index = target_token_index(annotation, offset)
     answerable = bool(record["answerable"])
@@ -101,7 +89,7 @@ def build_example(
     path: Path,
     user_prompt_index: int,
     answerable: bool,
-    model_key: str | None = None,
+    model_key: str,
     offset: int = 0,
 ) -> Example:
     """The single example named by (user_prompt_index, answerable)."""
@@ -109,9 +97,7 @@ def build_example(
     return example_from_record(record, model_key, offset)
 
 
-def iter_examples(
-    path: Path, model_key: str | None = None, offset: int = 0
-) -> Iterator[Example]:
+def iter_examples(path: Path, model_key: str, offset: int = 0) -> Iterator[Example]:
     """Every annotated response in the file, streamed."""
     for record in iter_jsonl(path):
         yield example_from_record(record, model_key, offset)

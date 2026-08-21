@@ -1,15 +1,18 @@
+"""Attribute one hallucinated token with circuit-tracer.
+
+Picks the example named by circuit_tracing.user_prompt_index / .answerable out
+of the step-3 token annotations, cuts the generation just before the target
+token, and writes the attribution graph plus its portable JSONL exports.
+
+    python Scripts/circuit_tracing.py
+    python Scripts/circuit_tracing.py --config configs/trace-213-answerable.yaml
+"""
 
 from __future__ import annotations
-
-from Scripts.common.config import Config, config_from_cli
-from Scripts.common.examples import build_example
-from Scripts.common.paths import RunLayout
 
 import gc
 
 import torch
-
-
 from circuit_tracer import ReplacementModel, attribute
 from circuit_tracer.attribution.targets import CustomTarget
 from circuit_tracer.utils import create_graph_files
@@ -19,7 +22,10 @@ from circuit_tracer.utils.demo_utils import (
     get_unembed_vecs,
 )
 
-
+from Scripts.common.config import Config, config_from_cli
+from Scripts.common.config import model_key as config_model_key
+from Scripts.common.examples import build_example
+from Scripts.common.paths import RunLayout, resolve_paths
 
 ## Contr att logit
 
@@ -87,13 +93,15 @@ def run(cfg: Config) -> None:
     layout = RunLayout(cfg)
 
     trace = cfg.circuit_tracing
-    model_key = cfg.model_key
+    model_key = config_model_key(cfg)
     model_cfg = cfg.model
 
     # Paths come from the run layout, with the config able to point elsewhere.
     # Reading an artifact produced by an earlier step is just asking the layout
     # for it - no filename bookkeeping between steps.
-    in_path = layout.pick(trace.pipeline_path, layout.token_annotations)
+    in_path = resolve_paths(
+        layout, trace, pipeline_path=layout.token_annotations
+    ).pipeline_path
 
     example = build_example(
         in_path,
@@ -199,7 +207,7 @@ def run(cfg: Config) -> None:
 
 
 def main() -> None:
-    run(config_from_cli())
+    run(config_from_cli(__doc__))
 
 
 if __name__ == "__main__":

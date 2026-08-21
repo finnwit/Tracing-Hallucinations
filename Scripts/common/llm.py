@@ -1,18 +1,19 @@
 """ This Python script file was adapted from https://github.com/F4biian/HalluRAG/
     Original authors Ridder & Schilling (2024)
 """
+from typing import Any, Dict, List, Tuple
+
 import torch
 
 from Scripts.common.config import Config
 from Scripts.common.utils import get_pe
-from typing import Any, Dict, Tuple, List
+
 
 class LLM:
 
     def __init__(self, config: Config, only_tokenizer: bool = False):
         self.name = config.model.name
         self.dtype = config.model.dtype
-        self.temperatur = config.model.temperatur
         self.device_map = config.model.device_map
         self.only_tokenizer = only_tokenizer
         self.loaded= False
@@ -21,7 +22,6 @@ class LLM:
         
 
     def load_model(self)-> None:
-        import torch
         from transformers import AutoModelForCausalLM, AutoTokenizer
 
         tokenizer = AutoTokenizer.from_pretrained(self.name, device_map=self.device_map)
@@ -54,15 +54,6 @@ class LLM:
             mlp = layers[int(max_layer_index * percentile)].mlp
             # register hook in nn.Linear
             mlp.gate_proj.register_forward_hook(make_hook(mlp))
-
-
-    def unload(self) -> None:
-        if self.loaded:
-            self.loaded = False
-            if not self.only_tokenizer:
-                del self.model
-            del self.tokenizer
-            torch.cuda.empty_cache()
 
 
     def _build_prompt(self, prompt:str) -> str:
@@ -148,9 +139,13 @@ class LLM:
         }
 
 
+    # Index -3, not -1. get_internal_states tokenizes with add_generation_prompt=False,
+    # so the sequence always ends "<|im_end|>\n": -1 is the newline, -2 the end marker
+    # and -3 the last token of the generated content. Both feature families must read
+    # the same position or half the classifier input describes the template.
     def _percentile_layer_last_token(self, layers: Tuple[torch.Tensor], percentile: float) -> List[float]:
         max_layer_index = len(layers)-1
-        return layers[int(max_layer_index * percentile)][0][-1].clone().detach().tolist()
+        return layers[int(max_layer_index * percentile)][0][-3].clone().detach().tolist()
 
     def _mlp_percentile_layer_last_token(self, percentile: float) -> List[float]:
         max_layer_index = len(self.model.model.layers)-1

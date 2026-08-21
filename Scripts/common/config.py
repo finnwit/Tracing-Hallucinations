@@ -121,6 +121,26 @@ def _read_yaml_chain(
     return _deep_merge(parent, data)
 
 
+def model_key(cfg: Config) -> str:
+    """The key inside responses{} that every step reads and writes.
+
+    One hard source of truth. It used to be derived from model.name in five
+    places with three different rules - split("/")[1], rsplit("/", 1)[-1] and a
+    scan of the records - which disagreed on local paths and on names without a
+    slash, and which meant setting model_key in the config changed nothing in
+    half the pipeline.
+    """
+    key = cfg.model_key
+    if not key:
+        raise SystemExit(
+            "model_key is not set. It names the key inside responses{} that "
+            f"generate.py writes and every later step reads (e.g. "
+            f"{str(cfg.model.name).rsplit('/', 1)[-1]!r}); set it in "
+            f"{cfg.source_config or 'the config'}."
+        )
+    return str(key)
+
+
 def config_from_cli(description: str | None = None, argv: list[str] | None = None) -> Config:
     """Load the config named by ``--config``, or the default config.
     """

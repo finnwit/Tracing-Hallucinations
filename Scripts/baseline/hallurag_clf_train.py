@@ -21,16 +21,17 @@ from Scripts.baseline.hallurag_clf import (
     train_model,
 )
 from Scripts.common.config import config_from_cli
+from Scripts.common.config import model_key as config_model_key
 from Scripts.common.io import iter_jsonl, write_jsonl
-from Scripts.common.paths import RunLayout
+from Scripts.common.paths import RunLayout, resolve_paths
 from Scripts.verifier import taxonomy_ragognizer as taxonomy
 
-def load_data(model_name: str, state_names: str, split_names: list[str],path: Path, cat_left_out: list) -> dict[str, dict]:
+
+def load_data(model_key: str, state_names: str, split_names: list[str], path: Path, cat_left_out: list) -> dict[str, dict]:
     splits = {name: {"X": [], "y": [], "traits": []} for name in split_names}
-    model_key = model_name.split("/")[1]
     names = [name.strip() for name in state_names.split("&")]
 
-    b_check_cat = True if cat_left_out != None else False
+    b_check_cat = cat_left_out is not None
 
 
     for line in iter_jsonl(path):
@@ -76,7 +77,7 @@ def load_data(model_name: str, state_names: str, split_names: list[str],path: Pa
 
 def run(cfg, path, states, shuffle, checkpoints, index, random=False, cat_left_out: list= None) -> list[dict]:
     split_names = cfg.baseline_clf.split_names
-    splits = load_data(cfg.model.name, states, split_names, path, cat_left_out)
+    splits = load_data(config_model_key(cfg), states, split_names, path, cat_left_out)
 
     X_train, y_train = splits["train"]["X"], splits["train"]["y"]
     X_val, y_val = splits["validation"]["X"], splits["validation"]["y"]
@@ -138,20 +139,27 @@ def run(cfg, path, states, shuffle, checkpoints, index, random=False, cat_left_o
 
 
         if shuffle:
+            # Permute a copy, never in place. rng.shuffle(y_train) mutated the
+            # loaded split, so run k was shuffling labels run k-1 had already
+            # shuffled: the permutation depended on every earlier run and no
+            # single seed reproduced a single run. Both arrays are now derived
+            # from y_train/y_val as loaded, so seed -> labels is one-to-one.
             rng = np.random.default_rng(cfg.baseline_clf.label_shuffle_seed + run_index)
-            rng.shuffle(y_train)
-            rng.shuffle(y_val)
-            y_train_tensor = torch.tensor(y_train, dtype=torch.float32, device=device)
-            y_val_tensor = torch.tensor(y_val, dtype=torch.float32, device=device)
+            y_train_run = rng.permutation(y_train)
+            y_val_run = rng.permutation(y_val)
+            y_train_tensor = torch.tensor(y_train_run, dtype=torch.float32, device=device)
+            y_val_tensor = torch.tensor(y_val_run, dtype=torch.float32, device=device)
             train_loader = DataLoader(TensorDataset(X_train_tensor, y_train_tensor), batch_size=train_batch_size, shuffle=True)
             val_loader = DataLoader(TensorDataset(X_val_tensor, y_val_tensor), batch_size=cfg.baseline_clf.eval_batch_size)
+        else:
+            y_train_run, y_val_run = y_train, y_val
 
         model = HallucinationClassifier(X_train.shape[1]).to(device)
 
-        pos = y_train.sum()
+        pos = y_train_run.sum()
         if pos == 0:
             raise ValueError("Training data contains no positive examples")
-        pos_weight = torch.tensor([(len(y_train) - pos) / pos], dtype=torch.float32, device=device)
+        pos_weight = torch.tensor([(len(y_train_run) - pos) / pos], dtype=torch.float32, device=device)
         criterion = nn.BCEWithLogitsLoss(pos_weight=pos_weight)
 
         learning_rate = cfg.baseline_clf.learning_rate
@@ -181,8 +189,8 @@ def run(cfg, path, states, shuffle, checkpoints, index, random=False, cat_left_o
             "classifier": "hallurag",
             "seed": seed,
             "checkpoint": str(checkpoint_file),
-            "train_hallucination_rate": float(y_train.mean()),
-            "validation_hallucination_rate": float(y_val.mean()),
+            "train_hallucination_rate": float(y_train_run.mean()),
+            "validation_hallucination_rate": float(y_val_run.mean()),
             "test_hallucination_rate": float(y_test.mean()),
             "positive_class_weight": float(pos_weight.item()),
             "validation": validation_results,
@@ -196,7 +204,7 @@ def run(cfg, path, states, shuffle, checkpoints, index, random=False, cat_left_o
 
 def main() -> None:
     #config
-    cfg = config_from_cli()
+    cfg = config_from_cli(__doc__)
     baseline = cfg.baseline_clf
     random_seeds = baseline.random_classifier_seeds
     if len(random_seeds) != 2 or len(set(random_seeds)) != 2:
@@ -205,9 +213,12 @@ def main() -> None:
 
     layout = RunLayout(cfg)
 
-    verified_default = layout.verified(cfg.verify.model, taxonomy.NAME, taxonomy.VERSION)
-    pipeline_path = layout.pick(baseline.pipeline_path, verified_default)
-    output_path = layout.pick(baseline.output_path, layout.baseline_clf)
+    paths = resolve_paths(
+        layout, baseline,
+        pipeline_path=layout.verified(cfg.verify.model, taxonomy.NAME, taxonomy.VERSION),
+        output_path=layout.baseline_clf,
+    )
+    pipeline_path, output_path = paths.pipeline_path, paths.output_path
     checkpoint_dir = layout.pick(baseline.checkpoint_path, output_path.parent / "checkpoints")
     checkpoint_dir.mkdir(parents=True, exist_ok=True)
     layout.snapshot_config()
@@ -215,21 +226,20 @@ def main() -> None:
     all_results = []
     
     for feature_index, state_names in enumerate(baseline.internal_state_names):
-        left_out_seperate=[]
+        left_out_separate = []
         run_args = (cfg, pipeline_path, state_names)
         normal = run(*run_args, False, checkpoint_dir, feature_index, feature_index == 0)
         shuffled = run(*run_args, True, checkpoint_dir, feature_index)
         left_out = run(*run_args, False, checkpoint_dir, feature_index, cat_left_out=baseline.cat_left_out)
         for category in baseline.cat_left_out:
-            left_out_seperate.extend(run(*run_args, False, checkpoint_dir, feature_index, random=False, cat_left_out=[category]))
+            left_out_separate.extend(run(*run_args, False, checkpoint_dir, feature_index, random=False, cat_left_out=[category]))
         all_results.extend(normal)
         all_results.extend(shuffled)
         all_results.extend(left_out)
-        all_results.extend(left_out_seperate)
+        all_results.extend(left_out_separate)
 
     write_jsonl(output_path, all_results)
     print(f"Saved {len(all_results)} comparison results to {output_path}")
-
 
 if __name__ == "__main__":
     main()

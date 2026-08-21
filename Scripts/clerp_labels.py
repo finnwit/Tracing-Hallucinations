@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-from Scripts.common.config import config_from_cli
-from Scripts.common.paths import RunLayout
-from concurrent.futures import ThreadPoolExecutor
 import json
+from concurrent.futures import ThreadPoolExecutor
 
+from Scripts.common.config import config_from_cli
+from Scripts.common.paths import RunLayout, resolve_paths
 
 
 def _fetch_neuronpedia_label(key: tuple[str, str]) -> tuple[tuple[str, str], str | None]:
@@ -27,11 +27,13 @@ def _fetch_neuronpedia_label(key: tuple[str, str]) -> tuple[tuple[str, str], str
 
 def main() -> None:
     #config
-    cfg = config_from_cli()
+    cfg = config_from_cli(__doc__)
 
     # paths
     layout = RunLayout(cfg)
-    in_path = layout.pick(cfg.clerp_labels.in_path, layout.attribution_dir)
+    in_path = resolve_paths(
+        layout, cfg.clerp_labels, in_path=layout.attribution_dir
+    ).in_path
 
 
     with in_path.open(encoding="utf-8") as f:

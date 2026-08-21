@@ -1,18 +1,29 @@
-from __future__ import annotations
+"""Cache transcoder activations and error vectors from one forward pass.
 
-from Scripts.common.config import Config, config_from_cli
-from Scripts.common.paths import RunLayout
-from Scripts.common.io import append_jsonl, existing_keys, iter_jsonl, record_key
-from Scripts.common.utils import line_len
+Runs circuit-tracer's attribution setup over every annotated response and writes
+the sparse activation matrix and the dense error vectors to a .pt pair per
+example; the JSONL keeps the paths rather than the numbers.
+
+    python Scripts/TraceRAG/forward.py
+    python Scripts/TraceRAG/forward.py --config configs/palma.yaml
+"""
+
+from __future__ import annotations
 
 from collections.abc import Iterator
 from pathlib import Path
 
-import torch
-from tqdm import tqdm
-from circuit_tracer import ReplacementModel
 import huggingface_hub
+import torch
+from circuit_tracer import ReplacementModel
+from tqdm import tqdm
 from transformer_lens import loading_from_pretrained as tl_loading
+
+from Scripts.common.config import Config, config_from_cli
+from Scripts.common.config import model_key as config_model_key
+from Scripts.common.io import append_jsonl, existing_keys, iter_jsonl, record_key
+from Scripts.common.paths import RunLayout, resolve_paths
+from Scripts.common.utils import line_len
 
 
 def gen_model(model_name: str, transcoder_name: str, dtype: str, backend: str):
@@ -80,7 +91,7 @@ def annotated(
             if record_key(record) in done:
                 continue
 
-            response = record["responses"][model_key]
+            response = record["responses"].get(model_key)
             if response is None:
                 pbar.update()
                 continue
@@ -123,18 +134,21 @@ def annotated(
 
 
 def main() -> None:
-    cfg: Config = config_from_cli()
+    cfg: Config = config_from_cli(__doc__)
     forward = cfg.forward
 
     layout = RunLayout(cfg)
 
-    in_path = layout.pick(forward.pipeline_path, layout.token_annotations)
-    out_path = layout.pick(forward.out_path, layout.transcoder_features)
-    features_dir = layout.pick(forward.features_dir, layout.transcoder_features_dir)
-
+    paths = resolve_paths(
+        layout, forward,
+        pipeline_path=layout.token_annotations,
+        out_path=layout.transcoder_features,
+        features_dir=layout.transcoder_features_dir,
+    )
+    in_path, out_path, features_dir = paths.pipeline_path, paths.out_path, paths.features_dir
 
     model_cfg = cfg.model
-    model_key = cfg.model_key or model_cfg.name.split("/")[-1]
+    model_key = config_model_key(cfg)
     records = iter_jsonl(in_path)
 
     model = gen_model(

@@ -4,7 +4,11 @@ import random
 import time
 from collections.abc import Callable
 
-from Scripts.common.utils import (annotate_cumulative_targets,clean_generated_text, locate_substring,)
+from Scripts.common.utils import (
+    annotate_cumulative_targets,
+    clean_generated_text,
+    locate_substring,
+)
 from Scripts.verifier import taxonomy_ragognizer as taxonomy
 
 

@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
+from types import SimpleNamespace
 
 import yaml
 
@@ -140,6 +141,16 @@ class RunLayout:
         return self.step_dir("03c_forward") / "transcoder-features.jsonl"
 
     @property
+    def sparse_clf(self) -> Path:
+        return self.step_dir("03d_sparse_clf", create=True) / "sparse-results.jsonl"
+
+    @property
+    def sparse_clf_cache(self) -> Path:
+        # The sentence-indexed activation cache the classifier trains from; built
+        # once from the 03c tensors, then reused by every run.
+        return self.step_dir("03d_sparse_clf", create=True) / "sentence-cache.pt"
+
+    @property
     def transcoder_features_dir(self) -> Path:
         # Directory artifact: the per-example .pt files the JSONL points at.
         return self.step_dir("03c_forward", create=True) / "features"
@@ -155,8 +166,14 @@ class RunLayout:
         return self.tree_dir / "prompts.pt"
 
     @property
-    def tensor_statistics(self) -> Path:
-        return self.step_dir("03c_forward") / "tensor-statistics.pt"
+    def hallucination_features(self) -> Path:
+        return self.step_dir("03c_forward") / "hallucination-features.pt"
+
+    @property
+    def stage2_recurrence(self) -> Path:
+        # Graph-level follow-up to the Stage 1 screens; graphs land in a
+        # "graphs" folder beside this index.
+        return self.step_dir("04_circuit_trace", create=True) / "stage2-recurrence.jsonl"
 
     @property
     def attribution_dir(self) -> Path:
@@ -171,31 +188,9 @@ class RunLayout:
         path.mkdir(parents=True, exist_ok=True)
         return path
 
-    @staticmethod
-    def sentence_index(states_path: Path) -> Path:
-        """The row-aligned metadata sidecar of an internal-states file.
-
-        Derived from the .npz rather than resolved separately so that pointing
-        `internal_states.output_path` somewhere else moves both halves together;
-        row i of every array in the .npz is line i of this file.
-        """
-        return states_path.with_name(states_path.stem + "-sentences.jsonl")
-
-    @property
-    def classifier_results(self) -> Path:
-        return self.step_dir("06_classifier") / "results.json"
-
     @property
     def human_annotations(self) -> Path:
         return self.step_dir("benchmark") / "human-annotations.jsonl"
-
-    @property
-    def judge_report(self) -> Path:
-        return self.step_dir("benchmark") / "score-judge.json"
-
-    @property
-    def logs(self) -> Path:
-        return self.step_dir("logs", create=True)
 
     # --- provenance --------------------------------------------------------
 
@@ -213,3 +208,29 @@ class RunLayout:
         with self.config_snapshot.open("w", encoding="utf-8") as f:
             yaml.safe_dump(snapshot, f, sort_keys=False, allow_unicode=True)
         return self.config_snapshot
+
+
+def resolve_paths(layout: RunLayout, section: Config, **defaults: Path) -> SimpleNamespace:
+    """Resolve a step's configured path overrides against the run layout.
+
+    Every step opens the same way: read `<step>.<name>_path` from the config and
+    fall back to the layout when it is null. Spelling that out per path is three
+    near-identical lines per step and the place a copy-pasted step silently reads
+    the wrong artifact.
+
+        paths = resolve_paths(
+            layout, cfg.verify,
+            pipeline_path=layout.generated,
+            output_path=layout.verified(model, taxonomy.NAME, taxonomy.VERSION),
+        )
+        paths.pipeline_path
+
+    A name that the section does not define raises out of Config, naming the key
+    and the file, so a renamed setting fails loudly instead of falling back.
+    """
+    return SimpleNamespace(
+        **{
+            name: layout.pick(getattr(section, name), default)
+            for name, default in defaults.items()
+        }
+    )

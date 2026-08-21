@@ -24,18 +24,18 @@ os.environ.setdefault("USE_TF", "0")
 os.environ.setdefault("USE_JAX", "0")
 
 from Scripts.common.config import Config, config_from_cli
+from Scripts.common.config import model_key as config_model_key
 from Scripts.common.examples import build_example
-from Scripts.common.paths import RunLayout
+from Scripts.common.paths import RunLayout, resolve_paths
 
 
 def load_model(cfg: Config):
-    import torch
-    from transformers import AutoModelForCausalLM, AutoTokenizer
-
     # Same huggingface_hub.model_info() stub as circuit_tracing.py: the
     # tokenizer load otherwise makes a live Hub call that crashes on
     # air-gapped compute nodes (huggingface/transformers#43200).
     import huggingface_hub
+    import torch
+    from transformers import AutoModelForCausalLM, AutoTokenizer
 
     class _NoTagsModelInfo:
         tags = None
@@ -66,12 +66,14 @@ def main() -> None:
             "Set inspect_logits.user_prompt_index and inspect_logits.answerable."
         )
 
-    in_path = layout.pick(inspect.pipeline_path, layout.token_annotations)
+    in_path = resolve_paths(
+        layout, inspect, pipeline_path=layout.token_annotations
+    ).pipeline_path
     example = build_example(
         in_path,
         inspect.user_prompt_index,
         inspect.answerable,
-        cfg.model_key,
+        config_model_key(cfg),
         inspect.target_token_offset,
     )
 
