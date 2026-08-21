@@ -26,6 +26,13 @@ python -m venv .venv && source .venv/bin/activate
 pip install -e '.[gpu,dev]'
 ```
 
+The spaCy pipeline is configured in `spacy:` but is not a pip dependency —
+install it once into the venv:
+
+```bash
+uv run python -m spacy download en_core_web_sm
+```
+
 Secrets are environment variables, never config values — see `.env.example`.
 
 ```bash
@@ -62,6 +69,31 @@ step prints at startup.
 the config, never derived from `model.name`, and `config.model_key(cfg)` is the
 only way to read it.
 
+### Every step has the same shape
+
+One section per step, **named after the step file** — `Scripts/verify.py` reads
+`verify:`, `Scripts/TraceRAG/forward.py` reads `forward:`. `load_step()` derives
+the name from `__file__`, so a section and its step cannot drift apart. Every
+step that writes a file has `pipeline_path` (what it reads) and `output_path`
+(what it writes); `null` means "the run layout decides".
+
+```python
+def main() -> None:
+    cfg, step, layout = load_step(__file__, __doc__)
+    paths = resolve_paths(
+        layout, step,
+        pipeline_path=layout.generated,
+        output_path=layout.verified(model, taxonomy.NAME, taxonomy.VERSION),
+    )
+    model_key = config_model_key(cfg)
+    layout.snapshot_config()
+```
+
+`Scripts/template_step.py` is this, runnable — copy it when adding a step. Two
+steps deviate on purpose: `generate.py` has no `pipeline_path` because its input
+is `dataset.name`, and `inspect_logits.py` / `clerp_labels.py` have no
+`output_path` because one only prints and the other rewrites its input in place.
+
 ## Where output goes
 
 Everything for one run lives in one folder named after `run_name`:
@@ -81,16 +113,8 @@ $WORK/thesisOutput/<run_name>/
 
 The root is `$WORK/thesisOutput` on Palma. Off the cluster `$WORK` is unset and
 it falls back to `./output` — both are `paths.*` in the config. A step asks `RunLayout` for a path instead of building a filename, so steps find
-each other's artifacts without any path being typed twice. `resolve_paths()`
-applies a step's configured overrides on top in one call:
-
-```python
-paths = resolve_paths(
-    layout, cfg.verify,
-    pipeline_path=layout.generated,
-    output_path=layout.verified(model, taxonomy.NAME, taxonomy.VERSION),
-)
-```
+each other's artifacts without any path being typed twice, and `resolve_paths()`
+applies the step's configured overrides on top in one call.
 
 ## Palma
 
@@ -132,6 +156,6 @@ Scripts/
     baseline/       HalluRAG baseline classifier
     TraceRAG/       transcoder features: forward pass, screening tree
     Palma/          submit.sh + job_step.sh
-    _template_step.py   copy this when writing a step
+    template_step.py    copy this when writing a step
     <step>.py       one step per file
 ```

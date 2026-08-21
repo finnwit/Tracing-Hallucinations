@@ -33,10 +33,33 @@ model:
   backend: transformerlens
   device_map: "auto"
   max_new_tokens: 500
+# spaCy is a second, much smaller model the pipeline uses for linguistics rather
+# than generation: entity and part-of-speech labels for the token a span starts
+# on. Shared like model: and dataset:, because more than one step reads it and
+# they must agree - a grounded target picked under a different tagger is not
+# matched to the hallucinated one it is supposed to control for.
+#
+# The model is not a pip dependency; install it once into the venv with
+#   uv run python -m spacy download en_core_web_sm
+spacy:
+  # en_core_web_sm gives tok2vec, tagger, parser, attribute_ruler, lemmatizer, ner.
+  # _md/_lg are the same pipeline with larger vectors: better NER, slower load.
+  model: en_core_web_sm
+  # How many texts nlp.pipe() batches per call. Throughput knob only - it does
+  # not change any label, so it is safe to raise on a machine with more memory.
+  batch_size: 128
+
 # The key inside responses{} that generate.py writes and every later step reads.
 # Hard-set, not derived from model.name: deriving it disagreed across steps on
 # local paths and on names without a slash. Change it together with model.name.
 model_key: Qwen3-4B
+
+# --- the template step, so `python Scripts/template_step.py` runs as shipped ---
+# Named after the file, like every other section. A leading underscore is not an
+# option: Config reserves those names for its own attributes.
+template_step:
+  pipeline_path: null
+  output_path: null
 
 # --- step 1: generate ----------------------------------------------------------
 generate:
@@ -71,8 +94,22 @@ annotate_tokens:
   pipeline_path: null
   output_path: null
 
+# --- step 3a: grounded targets, split the same way as the hallucinated ones ----
+target_grounded:
+  pipeline_path: null       # null = this run's token annotations
+  output_path: null         # null = this run's target-grounded.jsonl
+  # Same spaCy pipeline annotate_tokens.py used for start_word_type, so the
+  # POS/entity labels being matched here are directly comparable.
+  spacy_model: en_core_web_trf
+  # Relative-position tolerances tried around a hallucination's token index
+  # (e.g. 0.5 = search grounded tokens within +/-50% of that index). Every
+  # untargeted grounded example is swept at one tolerance before widening to
+  # the next.
+  percentage: [0.5, 1, 3]
+
 # --- intermediate step 3b: train baseline classifier -----
-baseline_clf:
+# Section names match the step file: Scripts/baseline/hallurag_clf_train.py.
+hallurag_clf_train:
   pipeline_path: null       # null = this run's verified JSONL, all splits in one file
   output_path: null
   # The split labels generate.py stamps on every record. A record carrying
@@ -99,7 +136,7 @@ baseline_clf:
 
 
 # --- step 3d: the same classifier on sparse transcoder features ---------------
-# Mirrors baseline_clf so the two are directly comparable: same network, same
+# Mirrors hallurag_clf_train so the two are directly comparable: same network, same
 # protocol, same sentence-level labels, different input.
 sparse_clf:
   pipeline_path: null       # null = this run's transcoder-features.jsonl
@@ -109,7 +146,7 @@ sparse_clf:
   limit: null               # cap records when building the cache; null = all
   include_error_nodes: true # reading the error tensors dominates the build
   split_names: [train, validation, test]
-  # One feature set per entry, &-joined like baseline_clf.internal_state_names.
+  # One feature set per entry, &-joined like hallurag_clf_train.internal_state_names.
   # Blocks: screened (top-k individual features, selected on train only),
   # layer_profile (per-layer active count, sum, max), error_norms (per-layer L2).
   # The uncertainty block (probability, entropy, answer length, sentence index) is
@@ -136,7 +173,7 @@ sparse_clf:
 
 
 # --- step 3e: decision tree over token-level transcoder activations ------------
-tree_config:
+trace_tree:
   # The JSONL supplies labels and points to every per-response activation tensor.
   pipeline_path: null       # null = this run's 03c_forward/transcoder-features.jsonl
   transcoder_path: null     # null = this run's 03c_forward/features directory
@@ -156,7 +193,7 @@ tree_config:
 # --- intermediate step 3c: transcoder activations from a plain forward pass ----
 forward:
   pipeline_path: null       # null = this run's token annotations
-  out_path: null            # null = this run's 03c_forward/transcoder-features.jsonl
+  output_path: null         # null = this run's 03c_forward/transcoder-features.jsonl
   # Sparse activations and dense error vectors go to separate .pt files per
   # example; each record keeps both paths instead of the numbers.
   features_dir: null
@@ -179,7 +216,7 @@ hallucination_features:
 # --- step 4: circuit attribution ----------------------------------------------
 circuit_tracing:
   pipeline_path: null
-  output_dir: null
+  output_path: null
   # Which example to attribute. Set both in the config used for the run.
   user_prompt_index: 555
   answerable: false
@@ -246,4 +283,5 @@ clerp_labels:
   # The nodes JSON that circuit_tracing wrote, e.g.
   # 04_circuit_trace/555-unanswerable/555-unanswerable.json. Required: the
   # layout default is the attribution directory, not a single graph.
-  in_path: null
+  # Rewritten in place, so this step has no output_path.
+  pipeline_path: null

@@ -5,8 +5,7 @@ from __future__ import annotations
 import json
 from concurrent.futures import ThreadPoolExecutor
 
-from Scripts.common.config import config_from_cli
-from Scripts.common.paths import RunLayout, resolve_paths
+from Scripts.common.paths import load_step, resolve_paths
 
 
 def _fetch_neuronpedia_label(key: tuple[str, str]) -> tuple[tuple[str, str], str | None]:
@@ -26,14 +25,11 @@ def _fetch_neuronpedia_label(key: tuple[str, str]) -> tuple[tuple[str, str], str
 
 
 def main() -> None:
-    #config
-    cfg = config_from_cli(__doc__)
-
-    # paths
-    layout = RunLayout(cfg)
+    cfg, step, layout = load_step(__file__, __doc__)
+    # Rewritten in place, so there is no output_path.
     in_path = resolve_paths(
-        layout, cfg.clerp_labels, in_path=layout.attribution_dir
-    ).in_path
+        layout, step, pipeline_path=layout.attribution_dir
+    ).pipeline_path
 
 
     with in_path.open(encoding="utf-8") as f:

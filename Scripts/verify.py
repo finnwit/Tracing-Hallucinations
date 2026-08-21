@@ -11,10 +11,9 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 
 from tqdm import tqdm
 
-from Scripts.common.config import config_from_cli
 from Scripts.common.config import model_key as config_model_key
 from Scripts.common.io import read_jsonl, record_key, write_jsonl
-from Scripts.common.paths import RunLayout, resolve_paths
+from Scripts.common.paths import load_step, resolve_paths, to_path
 from Scripts.common.utils import required_env
 from Scripts.verifier import backends
 from Scripts.verifier import taxonomy_ragognizer as taxonomy
@@ -22,15 +21,10 @@ from Scripts.verifier.judge import judge_record
 
 
 def main() -> None:
-    #config
-    cfg = config_from_cli(__doc__)
-    verify = cfg.verify
-    model = verify.model
-
-    # paths
-    layout = RunLayout(cfg)
+    cfg, step, layout = load_step(__file__, __doc__)
+    model = step.model
     paths = resolve_paths(
-        layout, verify,
+        layout, step,
         pipeline_path=layout.generated,
         output_path=layout.verified(model, taxonomy.NAME, taxonomy.VERSION),
     )
@@ -46,29 +40,29 @@ def main() -> None:
     model_key = config_model_key(cfg)
     unverified = [ record for record in records if model_key in record.get("responses", {}) and record["responses"][model_key].get("hallucinated") is None]
 
-    if verify.only_from is not None:
-        only_from = layout.pick(verify.only_from, layout.human_annotations)
+    if step.only_from is not None:
+        only_from = to_path(step.only_from)
         wanted = {record_key(r) for r in read_jsonl(only_from)}
         unverified = [r for r in unverified if record_key(r) in wanted]
         print(f"only_from {only_from}: {len(wanted)} keys")
 
-    unverified = unverified[: verify.limit]
+    unverified = unverified[: step.limit]
 
     total = len(unverified)
     if not total:
         print(f"nothing to verify; every record in {source_path} already has a verdict")
         return
     print(
-        f"{total} unverified records, {verify.workers} workers "
-        f"({verify.backend}: {model}, {taxonomy.NAME}/{taxonomy.VERSION}) "
+        f"{total} unverified records, {step.workers} workers "
+        f"({step.backend}: {model}, {taxonomy.NAME}/{taxonomy.VERSION}) "
         f"-> {output_path}"
     )
     pbar = tqdm(total=total, desc="Verifying", unit="record")
 
     #call verifier
-    key = required_env(verify.api_key_env)
+    key = required_env(step.api_key_env)
     layout.snapshot_config()
-    call_fn = backends.build_call_fn(verify.backend, model, taxonomy.Result, verify.base_url, key)
+    call_fn = backends.build_call_fn(step.backend, model, taxonomy.Result, step.base_url, key)
 
     lock = threading.Lock()
     completed = 0
@@ -90,11 +84,11 @@ def main() -> None:
             spans = len(result["hallucination_spans"] or [])
             pbar.update()
             pbar.set_postfix(index=record["user_prompt_index"], answerable=record["answerable"], verdict=verdict, spans=spans, failed= failed)
-            if completed % verify.save_interval == 0:
+            if completed % step.save_interval == 0:
                 write_jsonl(output_path, records)
             
 
-    with ThreadPoolExecutor(max_workers=verify.workers) as e:
+    with ThreadPoolExecutor(max_workers=step.workers) as e:
         futures = [e.submit(process, record) for record in unverified]
         for future in as_completed(futures):
             future.result()

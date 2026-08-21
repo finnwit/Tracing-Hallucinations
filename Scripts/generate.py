@@ -9,11 +9,10 @@ from typing import Any
 
 from tqdm import tqdm
 
-from Scripts.common.config import config_from_cli
 from Scripts.common.config import model_key as config_model_key
 from Scripts.common.io import append_jsonl, existing_keys
 from Scripts.common.llm import LLM
-from Scripts.common.paths import RunLayout, resolve_paths
+from Scripts.common.paths import load_step, resolve_paths
 from Scripts.common.utils import cum_concat, sentence_split
 
 
@@ -103,27 +102,20 @@ def build_output(
 
 def main() -> None:
 
-    #config
-    cfg = config_from_cli(__doc__)
-    generate=cfg.generate
-    model=cfg.model
-  
-    
+    cfg, step, layout = load_step(__file__, __doc__)
+    # The head of the pipeline: its input is dataset.name, not a file, so this is
+    # the one step with no pipeline_path.
+    paths = resolve_paths(layout, step, output_path=layout.generated)
+    out_path = paths.output_path
+    model_key = config_model_key(cfg)
 
-
-    #paths
-    layout = RunLayout(cfg)
-    out_path = resolve_paths(layout, generate, output_path=layout.generated).output_path
     out_path.parent.mkdir(parents=True, exist_ok=True)
     layout.snapshot_config()
 
+    model = cfg.model
     llm = LLM(cfg)
-    model_key = config_model_key(cfg)
     done = existing_keys(out_path)
-
-    dataset = load_dataset(cfg.dataset.name, generate.split_seed)
-
-    
+    dataset = load_dataset(cfg.dataset.name, step.split_seed)
 
     with out_path.open("a", encoding="utf-8") as file:
         for split, dataset_split in dataset.items():

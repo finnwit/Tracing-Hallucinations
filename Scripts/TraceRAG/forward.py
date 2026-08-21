@@ -19,10 +19,9 @@ from circuit_tracer import ReplacementModel
 from tqdm import tqdm
 from transformer_lens import loading_from_pretrained as tl_loading
 
-from Scripts.common.config import Config, config_from_cli
 from Scripts.common.config import model_key as config_model_key
 from Scripts.common.io import append_jsonl, existing_keys, iter_jsonl, record_key
-from Scripts.common.paths import RunLayout, resolve_paths
+from Scripts.common.paths import load_step, resolve_paths
 from Scripts.common.utils import line_len
 
 
@@ -134,18 +133,16 @@ def annotated(
 
 
 def main() -> None:
-    cfg: Config = config_from_cli(__doc__)
-    forward = cfg.forward
-
-    layout = RunLayout(cfg)
-
+    cfg, step, layout = load_step(__file__, __doc__)
     paths = resolve_paths(
-        layout, forward,
+        layout, step,
         pipeline_path=layout.token_annotations,
-        out_path=layout.transcoder_features,
+        output_path=layout.transcoder_features,
         features_dir=layout.transcoder_features_dir,
     )
-    in_path, out_path, features_dir = paths.pipeline_path, paths.out_path, paths.features_dir
+    in_path, out_path, features_dir = (
+        paths.pipeline_path, paths.output_path, paths.features_dir
+    )
 
     model_cfg = cfg.model
     model_key = config_model_key(cfg)

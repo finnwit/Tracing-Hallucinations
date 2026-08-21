@@ -22,10 +22,10 @@ from circuit_tracer.utils.demo_utils import (
     get_unembed_vecs,
 )
 
-from Scripts.common.config import Config, config_from_cli
+from Scripts.common.config import Config
 from Scripts.common.config import model_key as config_model_key
 from Scripts.common.examples import build_example
-from Scripts.common.paths import RunLayout, resolve_paths
+from Scripts.common.paths import RunLayout, load_step, resolve_paths
 
 ## Contr att logit
 
@@ -89,10 +89,7 @@ def gen_model(model_name: str, transcoder_name: str, dtype: str, backend: str):
     )
 
 
-def run(cfg: Config) -> None:
-    layout = RunLayout(cfg)
-
-    trace = cfg.circuit_tracing
+def run(cfg: Config, trace: Config, layout: RunLayout) -> None:
     model_key = config_model_key(cfg)
     model_cfg = cfg.model
 
@@ -110,10 +107,13 @@ def run(cfg: Config) -> None:
         model_key,
         trace.target_token_offset,
     )
-    out_path = layout.pick(
-        trace.output_dir,
-        layout.attribution_example_dir(example.user_prompt_index, example.answerable),
-    )
+    # The default depends on the example, so this resolves after build_example.
+    out_path = resolve_paths(
+        layout, trace,
+        output_path=layout.attribution_example_dir(
+            example.user_prompt_index, example.answerable
+        ),
+    ).output_path
     out_path.mkdir(parents=True, exist_ok=True)
 
     # Print the resolved values, not just the key names: a section that the
@@ -207,7 +207,7 @@ def run(cfg: Config) -> None:
 
 
 def main() -> None:
-    run(config_from_cli(__doc__))
+    run(*load_step(__file__, __doc__))
 
 
 if __name__ == "__main__":

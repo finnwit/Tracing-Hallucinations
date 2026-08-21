@@ -1,34 +1,33 @@
 """Template for a pipeline step. Copy it when adding one.
 
-The shape every step has:
+Every step has the same shape:
 
     python Scripts/<step>.py
     python Scripts/<step>.py --config configs/palma.yaml
 
-No flags beyond --config. Settings come from the config, paths from the run
-layout, and the key inside responses{} from config.model_key.
+No flags beyond --config. load_step() reads the config, picks the section named
+after this file, and builds the run layout; resolve_paths() turns the section's
+pipeline_path / output_path into real paths; config.model_key() names the key
+inside responses{}. Adding a step means adding a `<step>:` section with those two
+keys - the name has to match the file, or load_step() will say so.
 
-Run this file as-is to see what the config resolves to:
-
-    python Scripts/_template_step.py
+    python Scripts/template_step.py
 """
 
 from __future__ import annotations
 
-from Scripts.common.config import Config, config_from_cli
+from Scripts.common.config import Config
 from Scripts.common.config import model_key as config_model_key
 from Scripts.common.io import read_jsonl, write_jsonl
-from Scripts.common.paths import RunLayout, resolve_paths
+from Scripts.common.paths import RunLayout, load_step, resolve_paths
 
 
-def run(cfg: Config) -> None:
-    layout = RunLayout(cfg)
-
-    # One call resolves every configured override against the layout default.
+def run(cfg: Config, step: Config, layout: RunLayout) -> None:
+    # One call resolves every configured override against its layout default.
     # Reading an artifact an earlier step produced is just naming its layout
     # property - no filename bookkeeping between steps.
     paths = resolve_paths(
-        layout, cfg.annotate_tokens,
+        layout, step,
         pipeline_path=layout.generated,
         output_path=layout.token_annotations,
     )
@@ -57,7 +56,7 @@ def run(cfg: Config) -> None:
 
 
 def main() -> None:
-    run(config_from_cli(__doc__))
+    run(*load_step(__file__, __doc__))
 
 
 if __name__ == "__main__":

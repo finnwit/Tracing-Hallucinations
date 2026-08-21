@@ -1,20 +1,23 @@
 """Decision Tree to help with finding relevant sparse transcoder features for hallucination detection. Meinshasuen & Bühlmann"""
 from __future__ import annotations
+
+import os
 from collections import Counter
+from dataclasses import dataclass
 from itertools import combinations
+
+import numpy as np
+import torch
+from scipy.sparse import csr_matrix, save_npz, vstack
 from sklearn.metrics import average_precision_score, balanced_accuracy_score
 from sklearn.tree import DecisionTreeClassifier
-from scipy.sparse import csr_matrix, save_npz, vstack
-import numpy as np
 from tqdm import tqdm
-import torch
-from dataclasses import dataclass
 
-from Scripts.common.config import Config, config_from_cli
+from Scripts.common.config import Config
+from Scripts.common.config import model_key as config_model_key
 from Scripts.common.io import iter_jsonl, write_jsonl
-from Scripts.common.paths import RunLayout
+from Scripts.common.paths import load_step, resolve_paths
 from Scripts.common.utils import line_len
-import os
 
 # Stability statistics implemented with OpenAI Codex, based on GPT-5, on 2026-08-19.
 # OpenAI. (2025). GPT-5 [Large language model]. https://developers.openai.com/api/docs/models/gpt-5
@@ -247,17 +250,24 @@ def run(cfg: Config, cache, out_path) -> None:
     calculate_stats(selected_per_run, cache, cfg, out_path, n_features, X_train, y_train)
 
 def main() -> None:
-    cfg = config_from_cli(__doc__)
-    tree_config = cfg.tree_config
-    layout = RunLayout(cfg)
-    in_path = layout.pick(tree_config.pipeline_path, layout.transcoder_features)
-    transcoder_path = layout.pick(tree_config.transcoder_path, layout.transcoder_features_dir)
-    out_path = layout.pick(tree_config.output_path, layout.tree_dir)
-    out_path_cache = layout.pick(tree_config.cache_path, layout.tree_cache)
-    model_key = cfg.model_key or cfg.model.name.rsplit("/", 1)[-1]
+    cfg, step, layout = load_step(__file__, __doc__)
+    paths = resolve_paths(
+        layout, step,
+        pipeline_path=layout.transcoder_features,
+        output_path=layout.tree_dir,
+        transcoder_path=layout.transcoder_features_dir,
+        cache_path=layout.tree_cache,
+    )
+    model_key = config_model_key(cfg)
 
-    cache = check_cache(cfg=tree_config,model_key=model_key,in_path=in_path,transcoder_path=transcoder_path,out_path_cache=out_path_cache)
-    run(cfg=tree_config, cache=cache, out_path=out_path)
+    cache = check_cache(
+        cfg=step,
+        model_key=model_key,
+        in_path=paths.pipeline_path,
+        transcoder_path=paths.transcoder_path,
+        out_path_cache=paths.cache_path,
+    )
+    run(cfg=step, cache=cache, out_path=paths.output_path)
 
 
 if __name__ == "__main__":

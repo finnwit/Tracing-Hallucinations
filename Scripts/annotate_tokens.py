@@ -12,12 +12,12 @@ from __future__ import annotations
 from typing import Any
 
 from tqdm import tqdm
+import spacy
 
-from Scripts.common.config import config_from_cli
 from Scripts.common.config import model_key as config_model_key
 from Scripts.common.io import iter_jsonl, write_jsonl
 from Scripts.common.llm import LLM
-from Scripts.common.paths import RunLayout, resolve_paths
+from Scripts.common.paths import load_step, resolve_paths
 from Scripts.common.utils import clean_generated_text, line_len
 from Scripts.verifier import taxonomy_ragognizer as taxonomy
 
@@ -111,13 +111,9 @@ def annotate_record(
 
 
 def main() -> None:
-    #config
-    cfg = config_from_cli(__doc__)
-
-    #paths
-    layout = RunLayout(cfg)
+    cfg, step, layout = load_step(__file__, __doc__)
     paths = resolve_paths(
-        layout, cfg.annotate_tokens,
+        layout, step,
         pipeline_path=layout.verified(cfg.verify.model, taxonomy.NAME, taxonomy.VERSION),
         output_path=layout.token_annotations,
     )
@@ -127,10 +123,6 @@ def main() -> None:
 
     # Only the tokenizer is needed here; the spans come from the verified file.
     llm = LLM(cfg, only_tokenizer=True)
-    try:
-        import spacy
-    except ImportError as error:
-        raise SystemExit("spaCy is not installed. Run `uv sync` first.") from error
     try:
         nlp = spacy.load(SPACY_MODEL)
     except OSError as error:

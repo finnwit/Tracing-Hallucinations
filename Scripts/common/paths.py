@@ -17,7 +17,7 @@ from types import SimpleNamespace
 
 import yaml
 
-from Scripts.common.config import REPO_ROOT, Config, expand_env
+from Scripts.common.config import REPO_ROOT, Config, config_from_cli, expand_env
 
 
 def slugify(value: str) -> str:
@@ -133,6 +133,11 @@ class RunLayout:
         return self.step_dir("03_annotate_tokens") / "token-annotations.jsonl"
 
     @property
+    def target_grounded(self) -> Path:
+        """Grounded examples matched to a hallucinated example's token position and type."""
+        return self.step_dir("03a_target_grounded") / "target-grounded.jsonl"
+
+    @property
     def baseline_clf(self) -> Path:
         return self.step_dir("03b_baseline_clf") / "baseline-results.jsonl"
 
@@ -234,3 +239,34 @@ def resolve_paths(layout: RunLayout, section: Config, **defaults: Path) -> Simpl
             for name, default in defaults.items()
         }
     )
+
+
+def load_step(step_file: str, description: str | None = None) -> tuple[Config, Config, RunLayout]:
+    """Open a pipeline step: its config, its own section, and its run layout.
+
+    Every step starts with the same line, and the section it reads is the one
+    named after the file - Scripts/verify.py reads `verify:`, TraceRAG/forward.py
+    reads `forward:`. Deriving the name instead of writing it out is what keeps
+    the two from drifting apart, which is how `tree_config:` and `baseline_clf:`
+    ended up not matching the steps that read them.
+
+        cfg, step, layout = load_step(__file__, __doc__)
+        paths = resolve_paths(
+            layout, step,
+            pipeline_path=layout.generated,
+            output_path=layout.verified(...),
+        )
+    """
+    cfg = config_from_cli(description)
+    name = Path(step_file).stem
+    try:
+        section = getattr(cfg, name)
+    except AttributeError as error:
+        raise SystemExit(
+            f"No '{name}:' section in {cfg.source_config}. Every step reads the "
+            f"section named after its file, so Scripts/.../{name}.py needs one.\n"
+            f"  {error}"
+        ) from None
+    if not isinstance(section, Config):
+        raise SystemExit(f"'{name}:' in {cfg.source_config} must be a mapping of settings.")
+    return cfg, section, RunLayout(cfg)

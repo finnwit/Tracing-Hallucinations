@@ -1,9 +1,9 @@
 """Load pipeline settings from YAML with inheritance and environment expansion.
 
-Typical use:
+Typical use, from a step:
 
-    cfg = config_from_cli()
-    workers = cfg.verify.workers
+    cfg, step, layout = load_step(__file__, __doc__)   # see common/paths.py
+    workers = step.workers
 
 Nested mappings support attribute access, such as ``cfg.verify.workers``.
 """

@@ -20,10 +20,9 @@ from Scripts.baseline.hallurag_clf import (
     test_model,
     train_model,
 )
-from Scripts.common.config import config_from_cli
 from Scripts.common.config import model_key as config_model_key
 from Scripts.common.io import iter_jsonl, write_jsonl
-from Scripts.common.paths import RunLayout, resolve_paths
+from Scripts.common.paths import load_step, resolve_paths
 from Scripts.verifier import taxonomy_ragognizer as taxonomy
 
 
@@ -76,7 +75,7 @@ def load_data(model_key: str, state_names: str, split_names: list[str], path: Pa
 
 
 def run(cfg, path, states, shuffle, checkpoints, index, random=False, cat_left_out: list= None) -> list[dict]:
-    split_names = cfg.baseline_clf.split_names
+    split_names = cfg.hallurag_clf_train.split_names
     splits = load_data(config_model_key(cfg), states, split_names, path, cat_left_out)
 
     X_train, y_train = splits["train"]["X"], splits["train"]["y"]
@@ -96,12 +95,12 @@ def run(cfg, path, states, shuffle, checkpoints, index, random=False, cat_left_o
     y_test_tensor = torch.tensor(y_test, dtype=torch.float32, device=device)
 
     train_dataset = TensorDataset(X_train_tensor, y_train_tensor)
-    train_batch_size = cfg.baseline_clf.train_batch_size
+    train_batch_size = cfg.hallurag_clf_train.train_batch_size
     train_loader = DataLoader(train_dataset, batch_size=train_batch_size, shuffle=True)
     val_dataset = TensorDataset(X_val_tensor, y_val_tensor)
-    val_loader = DataLoader(val_dataset, batch_size=cfg.baseline_clf.eval_batch_size)
+    val_loader = DataLoader(val_dataset, batch_size=cfg.hallurag_clf_train.eval_batch_size)
     test_dataset = TensorDataset(X_test_tensor, y_test_tensor)
-    test_loader = DataLoader(test_dataset, batch_size=cfg.baseline_clf.eval_batch_size)
+    test_loader = DataLoader(test_dataset, batch_size=cfg.hallurag_clf_train.eval_batch_size)
 
     if shuffle:
         mode = "shuffled"
@@ -115,7 +114,7 @@ def run(cfg, path, states, shuffle, checkpoints, index, random=False, cat_left_o
         "cat_left_out": cat_left_out,
     }
     if random:
-        for seed in cfg.baseline_clf.random_classifier_seeds:
+        for seed in cfg.hallurag_clf_train.random_classifier_seeds:
             random_results = get_random_classifier_results(test_loader, seed=seed)
             random_result = {
                 "feature_set": None,
@@ -129,9 +128,9 @@ def run(cfg, path, states, shuffle, checkpoints, index, random=False, cat_left_o
             print(f"Random classifier seed {seed}: accuracy={random_results['accuracy']:.4f}")
 
     description = f"Feature set {index + 1} ({mode})"
-    run_range = tqdm(range(cfg.baseline_clf.runs), desc=description, unit="run")
+    run_range = tqdm(range(cfg.hallurag_clf_train.runs), desc=description, unit="run")
     for run_index in run_range:
-        seed = cfg.baseline_clf.training_seed + run_index
+        seed = cfg.hallurag_clf_train.training_seed + run_index
         np.random.seed(seed)
         torch.manual_seed(seed)
         if torch.cuda.is_available():
@@ -144,13 +143,13 @@ def run(cfg, path, states, shuffle, checkpoints, index, random=False, cat_left_o
             # shuffled: the permutation depended on every earlier run and no
             # single seed reproduced a single run. Both arrays are now derived
             # from y_train/y_val as loaded, so seed -> labels is one-to-one.
-            rng = np.random.default_rng(cfg.baseline_clf.label_shuffle_seed + run_index)
+            rng = np.random.default_rng(cfg.hallurag_clf_train.label_shuffle_seed + run_index)
             y_train_run = rng.permutation(y_train)
             y_val_run = rng.permutation(y_val)
             y_train_tensor = torch.tensor(y_train_run, dtype=torch.float32, device=device)
             y_val_tensor = torch.tensor(y_val_run, dtype=torch.float32, device=device)
             train_loader = DataLoader(TensorDataset(X_train_tensor, y_train_tensor), batch_size=train_batch_size, shuffle=True)
-            val_loader = DataLoader(TensorDataset(X_val_tensor, y_val_tensor), batch_size=cfg.baseline_clf.eval_batch_size)
+            val_loader = DataLoader(TensorDataset(X_val_tensor, y_val_tensor), batch_size=cfg.hallurag_clf_train.eval_batch_size)
         else:
             y_train_run, y_val_run = y_train, y_val
 
@@ -162,8 +161,8 @@ def run(cfg, path, states, shuffle, checkpoints, index, random=False, cat_left_o
         pos_weight = torch.tensor([(len(y_train_run) - pos) / pos], dtype=torch.float32, device=device)
         criterion = nn.BCEWithLogitsLoss(pos_weight=pos_weight)
 
-        learning_rate = cfg.baseline_clf.learning_rate
-        weight_decay = cfg.baseline_clf.weight_decay
+        learning_rate = cfg.hallurag_clf_train.learning_rate
+        weight_decay = cfg.hallurag_clf_train.weight_decay
         optimizer = optim.Adam(model.parameters(), lr=learning_rate, weight_decay=weight_decay)
         checkpoint_file = checkpoints / f"features-{index}-{mode}-seed-{seed}.pt"
 
@@ -174,9 +173,9 @@ def run(cfg, path, states, shuffle, checkpoints, index, random=False, cat_left_o
             "criterion": criterion,
             "optimizer": optimizer,
             "checkpoint_file": checkpoint_file,
-            "epochs": cfg.baseline_clf.epochs,
-            "stop_when_not_improved_after": cfg.baseline_clf.early_stopping_patience,
-            "stop_when_not_improved_delta": cfg.baseline_clf.early_stopping_delta
+            "epochs": cfg.hallurag_clf_train.epochs,
+            "stop_when_not_improved_after": cfg.hallurag_clf_train.early_stopping_patience,
+            "stop_when_not_improved_delta": cfg.hallurag_clf_train.early_stopping_delta
         }
         train_model(**train_args)
         load_checkpoint(checkpoint_file, model, verbose=False)
@@ -203,35 +202,34 @@ def run(cfg, path, states, shuffle, checkpoints, index, random=False, cat_left_o
 
 
 def main() -> None:
-    #config
-    cfg = config_from_cli(__doc__)
-    baseline = cfg.baseline_clf
-    random_seeds = baseline.random_classifier_seeds
+    cfg, step, layout = load_step(__file__, __doc__)
+    random_seeds = step.random_classifier_seeds
     if len(random_seeds) != 2 or len(set(random_seeds)) != 2:
-            raise SystemExit("baseline_clf.random_classifier_seeds must contain two different seeds")
+            raise SystemExit("hallurag_clf_train.random_classifier_seeds must contain two different seeds")
 
-
-    layout = RunLayout(cfg)
 
     paths = resolve_paths(
-        layout, baseline,
+        layout, step,
         pipeline_path=layout.verified(cfg.verify.model, taxonomy.NAME, taxonomy.VERSION),
         output_path=layout.baseline_clf,
     )
     pipeline_path, output_path = paths.pipeline_path, paths.output_path
-    checkpoint_dir = layout.pick(baseline.checkpoint_path, output_path.parent / "checkpoints")
+    # Default sits beside the results, so overriding output_path moves both.
+    checkpoint_dir = resolve_paths(
+        layout, step, checkpoint_path=output_path.parent / "checkpoints"
+    ).checkpoint_path
     checkpoint_dir.mkdir(parents=True, exist_ok=True)
     layout.snapshot_config()
 
     all_results = []
     
-    for feature_index, state_names in enumerate(baseline.internal_state_names):
+    for feature_index, state_names in enumerate(step.internal_state_names):
         left_out_separate = []
         run_args = (cfg, pipeline_path, state_names)
         normal = run(*run_args, False, checkpoint_dir, feature_index, feature_index == 0)
         shuffled = run(*run_args, True, checkpoint_dir, feature_index)
-        left_out = run(*run_args, False, checkpoint_dir, feature_index, cat_left_out=baseline.cat_left_out)
-        for category in baseline.cat_left_out:
+        left_out = run(*run_args, False, checkpoint_dir, feature_index, cat_left_out=step.cat_left_out)
+        for category in step.cat_left_out:
             left_out_separate.extend(run(*run_args, False, checkpoint_dir, feature_index, random=False, cat_left_out=[category]))
         all_results.extend(normal)
         all_results.extend(shuffled)

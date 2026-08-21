@@ -23,10 +23,10 @@ import os
 os.environ.setdefault("USE_TF", "0")
 os.environ.setdefault("USE_JAX", "0")
 
-from Scripts.common.config import Config, config_from_cli
+from Scripts.common.config import Config
 from Scripts.common.config import model_key as config_model_key
 from Scripts.common.examples import build_example
-from Scripts.common.paths import RunLayout, resolve_paths
+from Scripts.common.paths import load_step, resolve_paths
 
 
 def load_model(cfg: Config):
@@ -57,24 +57,22 @@ def load_model(cfg: Config):
 
 
 def main() -> None:
-    cfg = config_from_cli(__doc__)
-    inspect = cfg.inspect_logits
-    layout = RunLayout(cfg)
+    cfg, step, layout = load_step(__file__, __doc__)
 
-    if inspect.user_prompt_index is None or inspect.answerable is None:
+    if step.user_prompt_index is None or step.answerable is None:
         raise SystemExit(
             "Set inspect_logits.user_prompt_index and inspect_logits.answerable."
         )
 
     in_path = resolve_paths(
-        layout, inspect, pipeline_path=layout.token_annotations
+        layout, step, pipeline_path=layout.token_annotations
     ).pipeline_path
     example = build_example(
         in_path,
-        inspect.user_prompt_index,
-        inspect.answerable,
+        step.user_prompt_index,
+        step.answerable,
         config_model_key(cfg),
-        inspect.target_token_offset,
+        step.target_token_offset,
     )
 
     # Everything above resolves without the GPU stack, so a bad config or a
@@ -87,7 +85,7 @@ def main() -> None:
     print(f"Example:      {example.example_id} ({example.model_key})")
     print(
         f"Target token: {target_token!r} (id {example.target_token_id}, "
-        f"token {example.target_token_index}, offset {inspect.target_token_offset})"
+        f"token {example.target_token_index}, offset {step.target_token_offset})"
     )
     print(f"Cut from:     {example.generated_text!r}")
     print()
@@ -97,8 +95,8 @@ def main() -> None:
         logits = model(input_ids.to(device)).logits[0, -1].float().cpu()
     probs = torch.softmax(logits, dim=-1)
 
-    top = torch.topk(probs, inspect.top_k)
-    print(f"Top {inspect.top_k} next tokens after the trace prompt:")
+    top = torch.topk(probs, step.top_k)
+    print(f"Top {step.top_k} next tokens after the trace prompt:")
     print(f"{'rank':>4}  {'prob':>10}  {'logit':>8}  {'id':>8}  token")
     for rank, (prob, token_id) in enumerate(zip(top.values, top.indices), start=1):
         token_id = int(token_id)
