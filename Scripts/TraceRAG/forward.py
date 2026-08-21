@@ -136,7 +136,12 @@ def main() -> None:
     cfg, step, layout = load_step(__file__, __doc__)
     paths = resolve_paths(
         layout, step,
-        pipeline_path=layout.token_annotations,
+        # 03a, not 03: target_grounded passes every record through and adds
+        # annotate_tokens.target_token to the grounded ones. trace_tree derives
+        # its pre-cutoff window from that field, and a grounded response without
+        # it has no defined cutoff, so reading 03 here drops the whole grounded
+        # class from the tree.
+        pipeline_path=layout.target_grounded,
         output_path=layout.transcoder_features,
         features_dir=layout.transcoder_features_dir,
     )

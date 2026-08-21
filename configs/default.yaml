@@ -96,7 +96,7 @@ annotate_tokens:
 
 # --- step 3a: grounded targets, split the same way as the hallucinated ones ----
 target_grounded:
-  pipeline_path: null       # null = this run's token annotations
+  pipeline_path: null       # null = this run's 03a target-grounded records
   output_path: null         # null = this run's target-grounded.jsonl
   # Same spaCy pipeline annotate_tokens.py used for start_word_type, so the
   # POS/entity labels being matched here are directly comparable.
@@ -192,7 +192,7 @@ trace_tree:
 
 # --- step 5: transcoder activations from a plain forward pass ------------------
 forward:
-  pipeline_path: null       # null = this run's token annotations
+  pipeline_path: null       # null = this run's 03a target-grounded records
   output_path: null         # null = this run's 05_forward/transcoder-features.jsonl
   # Sparse activations and dense error vectors go to separate .pt files per
   # example; each record keeps both paths instead of the numbers.
