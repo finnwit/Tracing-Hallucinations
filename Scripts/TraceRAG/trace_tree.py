@@ -29,6 +29,12 @@ class PromptActivations:
     split: str
 
     token_labels: np.ndarray
+    # Index (within token_labels/token_offsets) where the pre-cutoff window
+    # ends: the first hallucinated token for hallucinated samples, the
+    # 03a-matched target_token for grounded samples, or None when a grounded
+    # sample has no target_token match (excluded from anything reading the
+    # window below).
+    cutoff_index: int | None
 
     # token_pos x (layer, transcoder feature)
     activations: csr_matrix
@@ -40,11 +46,46 @@ class PromptActivations:
     def hallucinated(self) -> bool:
         return bool(self.token_labels.any())
 
+    @property
+    def before_start(self) -> int:
+        """Start row of the pre-cutoff window: reaches 3 tokens into the
+        prompt so the window is never empty, even when the cutoff sits at
+        the very first generated token."""
+        return max(0, self.generated_text_start - 3)
+
+    @property
+    def before_end(self) -> int | None:
+        """End row (exclusive) of the pre-cutoff window, or None if this
+        sample has no defined cutoff and should be excluded."""
+        if self.cutoff_index is None:
+            return None
+        return self.generated_text_start + self.cutoff_index
+
+
+def _cutoff_index(response: dict, token_labels: np.ndarray) -> int | None:
+    """Token index where the pre-cutoff window ends, per PromptActivations.cutoff_index."""
+    if response["hallucinated"]:
+        return int(np.flatnonzero(token_labels)[0])
+
+    target = response["annotate_tokens"].get("target_token")
+    if target is None:
+        return None
+    offsets = response["annotate_tokens"]["token_offsets"]
+    return next(
+        (
+            index
+            for index, (start, end) in enumerate(offsets)
+            if start == target["start"] and end == target["end"]
+        ),
+        None,
+    )
+
+
 def check_cache(cfg: Config, model_key: str, in_path: str, transcoder_path: str, out_path_cache: str) -> list[PromptActivations]:
     if not cfg.rebuild_cache and out_path_cache.exists():
         print("Found cache so no need to build")
         cache = torch.load(out_path_cache, map_location="cpu", weights_only=False)
-        if cache and all(prompt.generated_text_start > 0 for prompt in cache):
+        if cache and all(prompt.generated_text_start > 0 and hasattr(prompt, "cutoff_index") for prompt in cache):
             return cache
         print("Cached labels do not preserve the prompt boundary; rebuilding")
 
@@ -73,12 +114,14 @@ def check_cache(cfg: Config, model_key: str, in_path: str, transcoder_path: str,
                 dtype=np.int8,
             )
 
+            token_labels = np.array(annotation["token_labels"], dtype=np.int8)
             prompts.append(
                 PromptActivations(
                     user_prompt_index=record["user_prompt_index"],
                     answerable=record["answerable"],
                     split=record["split"],
-                    token_labels=np.array(annotation["token_labels"], dtype=np.int8),
+                    token_labels=token_labels,
+                    cutoff_index=_cutoff_index(response, token_labels),
                     activations=activations,
                 )
             )
@@ -95,7 +138,9 @@ def load_data(activations: list[PromptActivations]) -> tuple:
     X_val = []
     y_val = []
     for prompt in activations:
-        generated = prompt.activations[prompt.generated_text_start :]
+        if prompt.before_end is None:
+            continue
+        generated = prompt.activations[prompt.before_start : prompt.before_end]
         feature_columns, counts = np.unique(generated.indices, return_counts=True)
         rates = csr_matrix((counts.astype(np.float32) / generated.shape[0], (np.zeros(len(feature_columns), dtype=np.int32), feature_columns)), shape=(1, prompt.activations.shape[1]))
         if prompt.split == "test":
@@ -140,32 +185,34 @@ def calculate_stats(selected_per_run: list[list[int]], cache: list[PromptActivat
         matrix_values.extend([count / n_runs, count / n_runs])
     save_npz(out_path / "co-selection.npz", csr_matrix((matrix_values, (matrix_rows, matrix_columns)), shape=(len(ordered_columns), len(ordered_columns)), dtype=np.float32))
 
-    regions = ("prompt", "non_hallucinated_generation", "before_hallucination", "hallucination_and_after")
+    # "before_cutoff" is the same window load_data trains on: 3 prompt
+    # tokens plus generated tokens up to the first hallucinated token
+    # (hallucinated samples) or the 03a-matched target_token (grounded
+    # samples). Samples with no defined cutoff (grounded, no target_token
+    # match) are skipped here too.
+    regions = ("prompt", "before_cutoff", "cutoff_and_after")
     region_tokens = Counter()
     location_counts = {column: Counter() for column in ordered_columns}
     selected_columns = np.array(sorted(ordered_columns), dtype=np.int64)
     for prompt in tqdm(cache, desc="Locating stable features"):
-        generated_start = prompt.generated_text_start
+        if prompt.before_end is None:
+            continue
+        before_start = prompt.before_start
+        before_end = prompt.before_end
         n_positions = prompt.activations.shape[0]
-        region_tokens["prompt"] += generated_start
-        if prompt.hallucinated:
-            first_hallucination = generated_start + int(np.flatnonzero(prompt.token_labels)[0])
-            region_tokens["before_hallucination"] += first_hallucination - generated_start
-            region_tokens["hallucination_and_after"] += n_positions - first_hallucination
-        else:
-            first_hallucination = None
-            region_tokens["non_hallucinated_generation"] += n_positions - generated_start
+        region_tokens["prompt"] += before_start
+        region_tokens["before_cutoff"] += before_end - before_start
+        region_tokens["cutoff_and_after"] += n_positions - before_end
 
         active = prompt.activations.tocoo()
         keep = np.isin(active.col, selected_columns) & (active.data != 0)
         active_rows = active.row[keep]
         active_columns = active.col[keep]
-        masks = {"prompt": active_rows < generated_start}
-        if first_hallucination is None:
-            masks["non_hallucinated_generation"] = active_rows >= generated_start
-        else:
-            masks["before_hallucination"] = (active_rows >= generated_start) & (active_rows < first_hallucination)
-            masks["hallucination_and_after"] = active_rows >= first_hallucination
+        masks = {
+            "prompt": active_rows < before_start,
+            "before_cutoff": (active_rows >= before_start) & (active_rows < before_end),
+            "cutoff_and_after": active_rows >= before_end,
+        }
         for region, mask in masks.items():
             columns, counts = np.unique(active_columns[mask], return_counts=True)
             for column, count in zip(columns, counts):
