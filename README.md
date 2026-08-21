@@ -104,10 +104,12 @@ $WORK/thesisOutput/<run_name>/
     01_generate/records.jsonl         records incl. necessary_chunk
     02_verify/verified-<split>-<verifier>-<prompt_version>.jsonl
     03_annotate_tokens/token-annotations.jsonl
-    03b_baseline_clf/baseline-results.jsonl
-    03c_forward/transcoder-features.jsonl + features/<example>.pt
-    03e_trace_tree/
-    04_circuit_trace/<index>-<answerable>/
+    03a_target_grounded/target-grounded.jsonl
+    04_baseline_clf/baseline-results.jsonl
+    05_forward/transcoder-features.jsonl + features/<example>.pt
+    05a_sparse_clf/sparse-results.jsonl + sentence-cache.pt
+    05b_trace_tree/
+    06_circuit_trace/<index>-<answerable>/
     benchmark/human-annotations.jsonl
 ```
 

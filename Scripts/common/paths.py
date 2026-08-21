@@ -139,31 +139,31 @@ class RunLayout:
 
     @property
     def baseline_clf(self) -> Path:
-        return self.step_dir("03b_baseline_clf") / "baseline-results.jsonl"
+        return self.step_dir("04_baseline_clf") / "baseline-results.jsonl"
 
     @property
     def transcoder_features(self) -> Path:
-        return self.step_dir("03c_forward") / "transcoder-features.jsonl"
+        return self.step_dir("05_forward") / "transcoder-features.jsonl"
 
     @property
     def sparse_clf(self) -> Path:
-        return self.step_dir("03d_sparse_clf", create=True) / "sparse-results.jsonl"
+        return self.step_dir("05a_sparse_clf", create=True) / "sparse-results.jsonl"
 
     @property
     def sparse_clf_cache(self) -> Path:
         # The sentence-indexed activation cache the classifier trains from; built
-        # once from the 03c tensors, then reused by every run.
-        return self.step_dir("03d_sparse_clf", create=True) / "sentence-cache.pt"
+        # once from the 05_forward tensors, then reused by every run.
+        return self.step_dir("05a_sparse_clf", create=True) / "sentence-cache.pt"
 
     @property
     def transcoder_features_dir(self) -> Path:
         # Directory artifact: the per-example .pt files the JSONL points at.
-        return self.step_dir("03c_forward", create=True) / "features"
+        return self.step_dir("05_forward", create=True) / "features"
 
     @property
     def tree_dir(self) -> Path:
         """Directory for the fitted tree, rules, metrics, and feature metadata."""
-        return self.step_dir("03e_trace_tree", create=True)
+        return self.step_dir("05b_trace_tree", create=True)
 
     @property
     def tree_cache(self) -> Path:
@@ -172,22 +172,22 @@ class RunLayout:
 
     @property
     def hallucination_features(self) -> Path:
-        return self.step_dir("03c_forward") / "hallucination-features.pt"
+        return self.step_dir("05_forward") / "hallucination-features.pt"
 
     @property
     def stage2_recurrence(self) -> Path:
         # Graph-level follow-up to the Stage 1 screens; graphs land in a
         # "graphs" folder beside this index.
-        return self.step_dir("04_circuit_trace", create=True) / "stage2-recurrence.jsonl"
+        return self.step_dir("06_circuit_trace", create=True) / "stage2-recurrence.jsonl"
 
     @property
     def attribution_dir(self) -> Path:
         # A directory artifact rather than a file, so it is created eagerly:
         # circuit-tracer writes into it directly.
-        return self.step_dir("04_circuit_trace", create=True)
+        return self.step_dir("06_circuit_trace", create=True)
 
     def attribution_example_dir(self, user_prompt_index: int, answerable: bool) -> Path:
-        """Per-example attribution folder, e.g. 04_circuit_trace/1237-answerable."""
+        """Per-example attribution folder, e.g. 06_circuit_trace/1237-answerable."""
         suffix = "answerable" if answerable else "unanswerable"
         path = self.attribution_dir / f"{user_prompt_index}-{suffix}"
         path.mkdir(parents=True, exist_ok=True)

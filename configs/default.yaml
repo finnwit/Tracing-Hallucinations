@@ -107,7 +107,7 @@ target_grounded:
   # the next.
   percentage: [0.5, 1, 3]
 
-# --- intermediate step 3b: train baseline classifier -----
+# --- step 4: train baseline classifier -----
 # Section names match the step file: Scripts/baseline/hallurag_clf_train.py.
 hallurag_clf_train:
   pipeline_path: null       # null = this run's verified JSONL, all splits in one file
@@ -135,13 +135,13 @@ hallurag_clf_train:
   cat_left_out: ["POLITICS", "SPORTS"]
 
 
-# --- step 3d: the same classifier on sparse transcoder features ---------------
+# --- step 5a: the same classifier on sparse transcoder features ---------------
 # Mirrors hallurag_clf_train so the two are directly comparable: same network, same
 # protocol, same sentence-level labels, different input.
 sparse_clf:
   pipeline_path: null       # null = this run's transcoder-features.jsonl
-  output_path: null         # null = this run's 03d_sparse_clf/sparse-results.jsonl
-  cache_path: null          # null = this run's 03d_sparse_clf/sentence-cache.pt
+  output_path: null         # null = this run's 05a_sparse_clf/sparse-results.jsonl
+  cache_path: null          # null = this run's 05a_sparse_clf/sentence-cache.pt
   rebuild_cache: false      # the cache is the only expensive part; reuse it
   limit: null               # cap records when building the cache; null = all
   include_error_nodes: true # reading the error tensors dominates the build
@@ -172,13 +172,13 @@ sparse_clf:
   cat_left_out: ["POLITICS", "SPORTS"]
 
 
-# --- step 3e: decision tree over token-level transcoder activations ------------
+# --- step 5b: decision tree over token-level transcoder activations ------------
 trace_tree:
   # The JSONL supplies labels and points to every per-response activation tensor.
-  pipeline_path: null       # null = this run's 03c_forward/transcoder-features.jsonl
-  transcoder_path: null     # null = this run's 03c_forward/features directory
-  cache_path: null          # null = this run's 03e_trace_tree/prompts.pt
-  output_path: null         # null = this run's 03e_trace_tree directory
+  pipeline_path: null       # null = this run's 05_forward/transcoder-features.jsonl
+  transcoder_path: null     # null = this run's 05_forward/features directory
+  cache_path: null          # null = this run's 05b_trace_tree/prompts.pt
+  output_path: null         # null = this run's 05b_trace_tree directory
   keep_layers: [16, 22]
   rebuild_cache: false
   runs: 10
@@ -190,21 +190,21 @@ trace_tree:
   min_presence: 10    # min combined fired-in count before a z-score is trusted
 
 
-# --- intermediate step 3c: transcoder activations from a plain forward pass ----
+# --- step 5: transcoder activations from a plain forward pass ------------------
 forward:
   pipeline_path: null       # null = this run's token annotations
-  output_path: null         # null = this run's 03c_forward/transcoder-features.jsonl
+  output_path: null         # null = this run's 05_forward/transcoder-features.jsonl
   # Sparse activations and dense error vectors go to separate .pt files per
   # example; each record keeps both paths instead of the numbers.
   features_dir: null
 
 
-# Response-level follow-up to step 3c: which features and error nodes actually
+# Response-level follow-up to step 5: which features and error nodes actually
 # track hallucination once the token pseudo-replication and the answerability
 # confound are taken out.
 hallucination_features:
   pipeline_path: null       # null = this run's transcoder-features.jsonl
-  output_path: null         # null = this run's 03c_forward/hallucination-features.pt
+  output_path: null         # null = this run's 05_forward/hallucination-features.pt
   n_tail: 20                # tail window, matched to the mean post-hallucination span
   min_presence: 30          # a feature needs this many firing responses to be testable
   candidates_per_rule: 150  # per rule, per direction
@@ -213,7 +213,7 @@ hallucination_features:
   seed: 0
 
 
-# --- step 4: circuit attribution ----------------------------------------------
+# --- step 6: circuit attribution ----------------------------------------------
 circuit_tracing:
   pipeline_path: null
   output_path: null
@@ -246,12 +246,12 @@ circuit_tracing:
   golden_word: " Revolution"
 
 
-# --- step 4b: does a screened feature actually drive the hallucinated token? ---
+# --- step 6b: does a screened feature actually drive the hallucinated token? ---
 # Builds hallucination graphs together with the two nulls they must be compared
 # against, in one job, so the model is loaded once rather than per graph.
 stage2_recurrence:
   pipeline_path: null       # null = this run's 03_annotate_tokens output
-  output_path: null         # null = 04_circuit_trace/stage2-recurrence.jsonl
+  output_path: null         # null = 06_circuit_trace/stage2-recurrence.jsonl
   split: test               # Stage 1 screened on train; graphs must be held out
   n_examples: 12            # per arm; hallucinated examples are attributed twice
   max_prompt_tokens: 700    # attribution cost grows with the square of this
@@ -281,7 +281,7 @@ inspect_logits:
 # --- analysis: fetch Neuronpedia labels into a graph JSON ----------------------
 clerp_labels:
   # The nodes JSON that circuit_tracing wrote, e.g.
-  # 04_circuit_trace/555-unanswerable/555-unanswerable.json. Required: the
+  # 06_circuit_trace/555-unanswerable/555-unanswerable.json. Required: the
   # layout default is the attribution directory, not a single graph.
   # Rewritten in place, so this step has no output_path.
   pipeline_path: null
