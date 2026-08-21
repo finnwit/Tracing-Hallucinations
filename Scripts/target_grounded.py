@@ -49,19 +49,25 @@ def main() -> None:
     def is_targeted(example_search: dict) -> bool:
         return example_search["annotate_tokens"].get("verdict") == "targeted"
 
-    def find_counterpart(hallucination_index: int, hallucination_type: str) -> bool:
-        """Sweep every untargeted grounded example at one tolerance before
-        widening to the next; stop at the first matching token found."""
-        for tolerance in step.percentage:
-            window_start = max(0, int(hallucination_index * (1 - tolerance)))
-            window_end = int(hallucination_index * (1 + tolerance))
+    def find_counterpart(
+        hallucination_index: int, hallucination_type: str, hallucination_length: int
+    ) -> bool:
+      
+        position_fraction = hallucination_index / hallucination_length if hallucination_length else 0.0
 
+        for tolerance in step.percentage:
             for record_search in grounded_records:
                 example_search = record_search["responses"][model]
                 if is_targeted(example_search):
                     continue
-                if len(example_search["annotate_tokens"]["token_labels"]) <= hallucination_index:
+                grounded_length = len(example_search["annotate_tokens"]["token_labels"])
+                if grounded_length == 0:
                     continue
+
+                center = position_fraction * grounded_length
+                radius = tolerance * grounded_length
+                window_start = max(0, int(center - radius))
+                window_end = min(grounded_length, int(center + radius) + 1)
 
                 doc = doc_for(example_search)
                 tokens = [
@@ -104,8 +110,9 @@ def main() -> None:
         for record in hallucinated_records:
             example = record["responses"][model]
             hallucination_type = example["hallucination_spans"][0]["start_word_type"]
-            hallucination_index = example["annotate_tokens"]["token_labels"].index(1)
-            if find_counterpart(hallucination_index, hallucination_type):
+            hallucination_labels = example["annotate_tokens"]["token_labels"]
+            hallucination_index = hallucination_labels.index(1)
+            if find_counterpart(hallucination_index, hallucination_type, len(hallucination_labels)):
                 made_progress = True
                 pbar.update(1)
     pbar.close()
