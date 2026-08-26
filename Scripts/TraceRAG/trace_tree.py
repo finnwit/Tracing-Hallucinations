@@ -48,10 +48,13 @@ class PromptActivations:
 
     @property
     def before_start(self) -> int:
-        """Start row of the pre-cutoff window: reaches 3 tokens into the
-        prompt so the window is never empty, even when the cutoff sits at
-        the very first generated token."""
-        return max(0, self.generated_text_start - 3)
+        """Start row of the pre-cutoff window: the first generated token.
+
+        The tree intentionally sees response activations only; prompt-token
+        activations are excluded even when the cutoff is at the first
+        generated token.
+        """
+        return self.generated_text_start
 
     @property
     def before_end(self) -> int | None:
@@ -185,11 +188,11 @@ def calculate_stats(selected_per_run: list[list[int]], cache: list[PromptActivat
         matrix_values.extend([count / n_runs, count / n_runs])
     save_npz(out_path / "co-selection.npz", csr_matrix((matrix_values, (matrix_rows, matrix_columns)), shape=(len(ordered_columns), len(ordered_columns)), dtype=np.float32))
 
-    # "before_cutoff" is the same window load_data trains on: 3 prompt
-    # tokens plus generated tokens up to the first hallucinated token
-    # (hallucinated samples) or the 03a-matched target_token (grounded
-    # samples). Samples with no defined cutoff (grounded, no target_token
-    # match) are skipped here too.
+    # "before_cutoff" is the same response-only window load_data trains on:
+    # generated tokens up to the first hallucinated token (hallucinated
+    # samples) or the 03a-matched target_token (grounded samples). Samples
+    # with no defined cutoff (grounded, no target_token match) are skipped
+    # here too.
     regions = ("prompt", "before_cutoff", "cutoff_and_after")
     region_tokens = Counter()
     location_counts = {column: Counter() for column in ordered_columns}
