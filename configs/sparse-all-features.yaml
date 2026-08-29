@@ -1,0 +1,8 @@
+# Sparse classifier on every testable feature (no top-k screen), own results file and checkpoints.
+# top_k above the number of testable features keeps everything that passes min_presence.
+extends: palma.yaml
+
+sparse_clf_train:
+  top_k: 100000
+  output_path: ${WORK}/thesisOutput/qwen3-4b/05a_sparse_clf/sparse-results-all-features.jsonl
+  checkpoint_path: ${WORK}/thesisOutput/qwen3-4b/05a_sparse_clf/checkpoints-all-features

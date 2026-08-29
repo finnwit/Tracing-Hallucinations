@@ -1,0 +1,9 @@
+# Sparse classifier without any screening: no top-k cut and no min_presence gate.
+# Needs --mem=128G, so submit with sbatch directly; submit.sh's 32G is not enough.
+extends: palma.yaml
+
+sparse_clf_train:
+  top_k: 10000000
+  min_presence: 0
+  output_path: ${WORK}/thesisOutput/qwen3-4b/05a_sparse_clf/sparse-results-no-screen.jsonl
+  checkpoint_path: ${WORK}/thesisOutput/qwen3-4b/05a_sparse_clf/checkpoints-no-screen

@@ -136,27 +136,15 @@ hallurag_clf_train:
 
 
 # --- step 5a: the same classifier on sparse transcoder features ---------------
-# Mirrors hallurag_clf_train so the two are directly comparable: same network, same
-# protocol, same sentence-level labels, different input.
-sparse_clf:
+# Same network, protocol and labels as hallurag_clf_train, different input.
+sparse_clf_train:
   pipeline_path: null       # null = this run's transcoder-features.jsonl
   output_path: null         # null = this run's 05a_sparse_clf/sparse-results.jsonl
   cache_path: null          # null = this run's 05a_sparse_clf/sentence-cache.pt
   rebuild_cache: false      # the cache is the only expensive part; reuse it
-  limit: null               # cap records when building the cache; null = all
-  include_error_nodes: true # reading the error tensors dominates the build
   split_names: [train, validation, test]
-  # One feature set per entry, &-joined like hallurag_clf_train.internal_state_names.
-  # Blocks: screened (top-k individual features, selected on train only),
-  # layer_profile (per-layer active count, sum, max), error_norms (per-layer L2).
-  # The uncertainty block (probability, entropy, answer length, sentence index) is
-  # deliberately unused: answer length and sentence index are positional metadata,
-  # not model internals, and a classifier can ride them instead of the features.
-  feature_sets: [screened, screened&error_norms, screened&layer_profile, screened&layer_profile&error_norms, layer_profile, error_norms]
-  top_k: 1024               # features kept by the screen; the MLP cannot take 36x163840
+  top_k: 1024               # features kept by the screen, selected on the training rows
   min_presence: 10          # a feature must fire in this many training sentences
-  fdr_alpha: 0.05           # reported alongside the selection, does not gate it
-  standardize: true         # blocks have incomparable scales, unlike the baseline's
   random_classifier_seeds: [42, 1337]
   label_shuffle_seed: 42
   training_seed: 42
@@ -168,7 +156,7 @@ sparse_clf:
   epochs: 800
   early_stopping_patience: 30
   early_stopping_delta: 0.0
-  checkpoint_path: null
+  checkpoint_path: null     # null = checkpoints next to the results file
   cat_left_out: ["POLITICS", "SPORTS"]
 
 
