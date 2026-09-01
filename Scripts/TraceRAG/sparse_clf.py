@@ -15,7 +15,7 @@ import torch
 from tqdm import tqdm
 
 from Scripts.common.io import iter_jsonl
-from Scripts.common.utils import line_len
+from Scripts.common.utils import anchor_index, line_len
 
 TRAIT_KEYS = (
     "answerable",
@@ -24,22 +24,6 @@ TRAIT_KEYS = (
     "amount_of_chunks",
     "chunk_chars_mean",
 )
-
-
-def anchor_index(offsets: list[list[int]], end: int) -> int | None:
-    """The token holding the last character of a cumulative sentence.
-
-    Nearly every sentence end lands exactly on a token boundary; the handful
-    that fall inside a token are why the covering token is a fallback rather
-    than an error.
-    """
-    for index, (_, stop) in enumerate(offsets):
-        if stop == end:
-            return index
-    for index, (start, stop) in enumerate(offsets):
-        if start < end <= stop:
-            return index
-    return None
 
 
 @dataclass

@@ -99,6 +99,20 @@ def locate_substring(text: str, context: str, substring: str) -> int:
     raise ValueError("substring occurs more than once and context does not help")
 
 
+def anchor_index(offsets: list[list[int]], end: int) -> int | None:
+    """The token holding the last character of a cumulative sentence.
+
+    Almost every sentence end is a token boundary; the covering token is the fallback.
+    """
+    for index, (_, stop) in enumerate(offsets):
+        if stop == end:
+            return index
+    for index, (start, stop) in enumerate(offsets):
+        if start < end <= stop:
+            return index
+    return None
+
+
 def annotate_cumulative_targets(answer: str,sentence_data: list[dict],spans: list[dict]) -> list[dict]:
     # sets the target for sentence-level classification. If newly introduced sentence is part of hallucination, it will be flagged
     annotated = []
