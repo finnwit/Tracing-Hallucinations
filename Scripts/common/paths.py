@@ -201,6 +201,14 @@ class RunLayout:
     def human_annotations(self) -> Path:
         return self.step_dir("benchmark") / "human-annotations.jsonl"
 
+    @property
+    def trial_input(self) -> Path:
+        return self.root / "claude_opus5_trial_input.jsonl"
+
+    @property
+    def opus_results(self) -> Path:
+        return self.root / "claude_opus5_trial_results.jsonl"
+
     # --- provenance --------------------------------------------------------
 
     def snapshot_config(self) -> Path:

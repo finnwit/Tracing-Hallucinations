@@ -8,14 +8,22 @@ VLLM_SCHEMA_MODELS = ("Llama-", "mistral-")
 
 
 def build_call_fn(
-    backend: str, model: str, schema: type, base_url: str | None, key: str
+    backend: str, model: str, schema: type, base_url: str | None, key: str,
+    service_tier: str | None = "flex",
 ) -> Callable[[str], str]:
+    """service_tier is Gemini only; None leaves the tier unset (the API default)."""
     if backend == "gemini":
         from google import genai
         from google.genai import types
 
         client = genai.Client(api_key=key)
-        config = types.GenerateContentConfig(response_mime_type="application/json", response_schema=schema, temperature=0, service_tier="flex", max_output_tokens=32768, thinking_config=types.ThinkingConfig(thinking_level="MEDIUM"))
+        config_kwargs = dict(
+            response_mime_type="application/json", response_schema=schema, temperature=0,
+            max_output_tokens=32768, thinking_config=types.ThinkingConfig(thinking_level="MEDIUM"),
+        )
+        if service_tier:
+            config_kwargs["service_tier"] = service_tier
+        config = types.GenerateContentConfig(**config_kwargs)
 
         def call(prompt: str) -> str:
             response = client.models.generate_content(
