@@ -40,6 +40,7 @@ case "$STEP" in
   annotate_tokens) RES=(--partition=normal --mem=32G --time=04:00:00 --cpus-per-task=4) ;;
   target_grounded) RES=(--partition=normal --mem=32G --time=08:00:00 --cpus-per-task=4) ;;
   target_grounded) RES=(--partition=normal --mem=16G --time=02:00:00 --cpus-per-task=2) ;;
+  prepare_verifier_benchmark) RES=(--partition=normal --mem=16G --time=02:00:00 --cpus-per-task=2) ;;
   verify|clerp_labels) RES=(--partition=normal --mem=16G --time=08:00:00 --cpus-per-task=4) ;;
   TraceRAG/trace_tree) RES=(--partition=zen4 --mem=48G --time=24:00:00 --cpus-per-task=4) ;;
   *)               RES=(--partition=normal --mem=16G --time=01:00:00 --cpus-per-task=2) ;;

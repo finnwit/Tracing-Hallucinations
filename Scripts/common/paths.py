@@ -129,6 +129,10 @@ class RunLayout:
         )
 
     @property
+    def verify_input(self) -> Path:
+        return self.root / "verify-input-full.jsonl"
+
+    @property
     def token_annotations(self) -> Path:
         return self.step_dir("03_annotate_tokens") / "token-annotations.jsonl"
 

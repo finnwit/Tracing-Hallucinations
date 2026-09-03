@@ -85,9 +85,18 @@ verify:
   # - point it at the human annotations to re-score a changed prompt on the
   # benchmark before paying for the full sweep.
   only_from: null
-  limit: 50              # verify at most N records this run
+  limit: 50              # verify at most N records this run; null = every record
   workers: 20
   save_interval: 20
+
+# --- step 2 prep: compact verifier input --------------------------------------
+prepare_verifier_benchmark:
+  pipeline_path: null       # null = this run's generated records
+  output_path: null         # null = this run's verify-input-full.jsonl
+  # null keeps every record. Set it to the human annotations to build the
+  # benchmark input instead; that mode needs an explicit output_path, otherwise
+  # it writes verify-input-full.jsonl as well.
+  annotations: null
 
 # --- step 3: token-level labels -----------------------------------------------
 annotate_tokens:

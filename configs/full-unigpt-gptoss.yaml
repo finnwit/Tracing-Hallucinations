@@ -1,0 +1,19 @@
+extends: default.yaml
+
+# Full sweep with this judge. Own run_name: verify.py resumes from its output, so
+# sharing the benchmark run's folder would resume from the 125-record file.
+run_name: qwen3-4b-unigpt-gptoss-full
+
+verify:
+  # Compact input from Scripts/prepare_verifier_benchmark.py; the raw records are
+  # large and verify.py rewrites its whole output at every checkpoint.
+  pipeline_path: ${WORK}/thesisOutput/qwen3-4b/verify-input-full.jsonl
+  output_path: null
+  backend: openai
+  model: gpt-oss-120b
+  base_url: https://gpt.uni-muenster.de/v1
+  api_key_env: UNIGPT_API_KEY
+  only_from: null
+  limit: null
+  workers: 4
+  save_interval: 100
