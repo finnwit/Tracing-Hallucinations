@@ -276,6 +276,15 @@ stage2_recurrence:
   max_feature_nodes: 8192
   offload: cpu
 
+# --- analysis: Table 5.1 rates -------------------------------------------------
+# Hallucination rate and length per response, read off RAGognize's own annotations
+# for the models it ships responses for; the model_key model is read from the
+# verified file instead.
+ragognize_rates:
+  # null = this run's step-2 verified file (the Qwen rates).
+  pipeline_path: null
+  response_keys: [Llama-3.1-8B-Instruct, Mistral-7B-Instruct-v0.3]
+
 # --- analysis: next-token distribution at the hallucinated slot -----------------
 inspect_logits:
   # null = this run's step-3 token annotations, the same file attribution reads.
