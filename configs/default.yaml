@@ -114,6 +114,32 @@ try_claude_opus5:
   api_max_retries: 3        # transport errors, retried with backoff
   save_interval: 10         # write partial results every N records
 
+# --- step 2c: ChatGPT taxonomy on the human-annotated benchmark ----------------
+try_chatgpt_taxonomy:
+  pipeline_path: null       # null = this run's claude_opus5_trial_input.jsonl
+  output_path: null         # null = this run's benchmark/chatgpt-taxonomy-results.jsonl
+  annotations: null         # null = this run's benchmark human-annotations.jsonl
+  model: gemini-3-flash-preview
+  api_key_env: GEMINI_API_KEY
+  service_tier: standard    # standard | flex; standard leaves Gemini's tier unset
+  workers: 8
+  max_output_tokens: 32768  # raise for records whose response truncates
+  max_attempts: 3           # re-asks after a validation error
+  api_max_retries: 5        # transport errors, retried with backoff
+
+# --- step 2d: Fable taxonomy on the human-annotated benchmark ------------------
+try_fable_taxonomy:
+  pipeline_path: null       # null = this run's claude_opus5_trial_input.jsonl
+  output_path: null         # null = this run's benchmark/fable-taxonomy-results.jsonl
+  annotations: null         # null = this run's benchmark human-annotations.jsonl
+  model: gemini-3-flash-preview
+  api_key_env: GEMINI_API_KEY
+  service_tier: standard    # standard | flex; standard leaves Gemini's tier unset
+  workers: 8
+  max_output_tokens: 65536
+  max_attempts: 3           # re-asks after a validation error
+  api_max_retries: 5        # transport errors, retried with backoff
+
 # --- step 3: token-level labels -----------------------------------------------
 annotate_tokens:
   pipeline_path: null

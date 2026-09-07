@@ -209,6 +209,14 @@ class RunLayout:
     def opus_results(self) -> Path:
         return self.root / "claude_opus5_trial_results.jsonl"
 
+    @property
+    def chatgpt_results(self) -> Path:
+        return self.step_dir("benchmark") / "chatgpt-taxonomy-results.jsonl"
+
+    @property
+    def fable_results(self) -> Path:
+        return self.step_dir("benchmark") / "fable-taxonomy-results.jsonl"
+
     # --- provenance --------------------------------------------------------
 
     def snapshot_config(self) -> Path:
