@@ -1,0 +1,13 @@
+# Dense classifier on each of the four hidden states alone, same seeds and controls as the
+# combined baseline. Reuses the verified records of qwen3-4b.
+extends: palma.yaml
+
+run_name: qwen3-4b-hallurag-single-states-20260904
+
+hallurag_clf_train:
+  pipeline_path: ${WORK}/thesisOutput/qwen3-4b/02_verify/verified-resplit-gemini-3-flash-preview-Ragognize-v1.jsonl
+  internal_state_names:
+    - activations_layer_50_last_token
+    - activations_layer_100_last_token
+    - layer_50_last_token
+    - layer_100_last_token
