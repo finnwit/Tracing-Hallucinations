@@ -1,0 +1,9 @@
+# Window: the final prompt token alone (request_end, one row per response).
+# Stratum: answerable prompts. Leaf floor: 40.
+#
+#   MEM=256G ./Scripts/Palma/submit.sh TraceRAG/trace_tree configs/tree-l35-lp0-answerable-l40.yaml
+extends: tree-nf-lp0-answerable.yaml
+
+trace_tree:
+  min_samples_leaf: 40
+  output_path: ${WORK}/thesisOutput/qwen3-4b/05c_trace_tree_l35_lp0_answerable_l40

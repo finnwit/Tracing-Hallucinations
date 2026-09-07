@@ -1,0 +1,17 @@
+# No-filter trees over the lp8..lp0 request window. All prompts.
+#
+#   MEM=96G ./Scripts/Palma/submit.sh TraceRAG/trace_tree configs/tree-nf-lp9.yaml
+#
+# Screen settings as in tree-nf-lasttoken.yaml. Over nine rows `rate` takes ten values, so min_presence 0 is not redundant here.
+extends: default.yaml
+
+trace_tree:
+  lp_anchor: request_end
+  last_positions: 9
+  min_activation: 0.1
+  top_k: 10000000
+  min_presence: 0
+  keep_answerable: null
+  rebuild_cache: false
+  output_path: ${WORK}/thesisOutput/qwen3-4b/05c_trace_tree_nf_lp9_all
+  runs: 200

@@ -1,0 +1,17 @@
+# No-filter trees at the sentence-final token. All prompts.
+#
+#   MEM=96G ./Scripts/Palma/submit.sh TraceRAG/trace_tree configs/tree-nf-lasttoken.yaml
+#
+# top_k 10000000 and min_presence 0 switch the feature screen off; only columns with z = 0 drop out.
+extends: default.yaml
+
+trace_tree:
+  lp_anchor: sentence_end
+  last_positions: 1
+  min_activation: 0.1
+  top_k: 10000000
+  min_presence: 0
+  keep_answerable: null
+  rebuild_cache: false
+  output_path: ${WORK}/thesisOutput/qwen3-4b/05c_trace_tree_nf_lasttoken_all
+  runs: 200

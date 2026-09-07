@@ -1,0 +1,17 @@
+# No-filter trees at lp0, the last prompt row alone. All prompts.
+#
+#   MEM=96G ./Scripts/Palma/submit.sh TraceRAG/trace_tree configs/tree-nf-lp0.yaml
+#
+# Screen settings as in tree-nf-lasttoken.yaml. One row per response, labelled with the response verdict.
+extends: default.yaml
+
+trace_tree:
+  lp_anchor: request_end
+  last_positions: 1
+  min_activation: 0.1
+  top_k: 10000000
+  min_presence: 0
+  keep_answerable: null
+  rebuild_cache: false
+  output_path: ${WORK}/thesisOutput/qwen3-4b/05c_trace_tree_nf_lp0_all
+  runs: 200

@@ -222,15 +222,38 @@ trace_tree:
   transcoder_path: null     # null = this run's 05_forward/features directory
   cache_path: null          # null = this run's 05b_trace_tree/prompts.pt
   output_path: null         # null = this run's 05b_trace_tree directory
-  keep_layers: [16, 22]
+  # Layers stored in the cache. The geometry is recorded in prompts.pt.meta.json,
+  # so a mismatch with an existing cache raises; set rebuild_cache to rebuild it.
+  keep_layers: [1, 35]
+  # Restrict the columns a tree may split on to the layers [low, high], inclusive.
+  # Applied at screen time, so it needs no rebuild. null = every layer in the cache.
+  screen_layers: null
   rebuild_cache: false
+  # Where lp0 sits, and with it what one training row is.
+  # sentence_end = lp0 is each cumulative sentence's last token; one row per sentence.
+  # request_end  = lp0 is the last prompt row; one row per response, labelled with the verdict.
+  lp_anchor: sentence_end
+  # Rows the window keeps, counted back from lp0. null = the whole span, 1 = lp0 alone,
+  # 9 = lp8..lp0. A window shorter than this is clamped, not extended.
+  last_positions: null
+  # A feature fires at a position when its activation is above this.
+  min_activation: 0.1
+  # Which prompts the run sees, by the record's answerable field: null = all, true, false.
+  keep_answerable: null
   runs: 10
   random_seed: 42
   max_depth: 5
-  min_samples_leaf: 20
+  min_samples_leaf: 40
   ccp_alpha: 0.0
   top_k: 500          # columns kept per run after the two-proportion z-test screen
   min_presence: 10    # min combined fired-in count before a z-score is trusted
+  # Base rate that test PR-AUC is restated at, so strata with different
+  # hallucination rates share one axis. null = no restatement.
+  target_prevalence: 0.0964
+  # Also run a null arm with train and validation labels permuted afresh each run.
+  # Its outputs are written beside the real ones as *-shuffled.jsonl.
+  shuffle_control: true
+  label_shuffle_seed: 42
 
 
 # --- step 5: transcoder activations from a plain forward pass ------------------

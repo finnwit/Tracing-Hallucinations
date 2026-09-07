@@ -1,0 +1,11 @@
+# lp0, answerable prompts, min_samples_leaf 40, with splits confined to layers 16-28.
+#
+#   MEM=256G ./Scripts/Palma/submit.sh TraceRAG/trace_tree configs/tree-l35-lp0-answerable-l40-L16-28.yaml
+#
+# screen_layers masks the candidate columns at screen time; the cache stays the full [1, 35] build.
+extends: tree-nf-lp0-answerable.yaml
+
+trace_tree:
+  min_samples_leaf: 40
+  screen_layers: [16, 28]
+  output_path: ${WORK}/thesisOutput/qwen3-4b/05c_trace_tree_l35_lp0_answerable_l40_L16-28

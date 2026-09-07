@@ -1,0 +1,5 @@
+# tree-nf-lasttoken.yaml, answerable prompts only.
+extends: tree-nf-lasttoken.yaml
+trace_tree:
+  keep_answerable: true
+  output_path: ${WORK}/thesisOutput/qwen3-4b/05c_trace_tree_nf_lasttoken_answerable

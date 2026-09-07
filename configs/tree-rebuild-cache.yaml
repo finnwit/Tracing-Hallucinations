@@ -1,0 +1,19 @@
+# Rebuild 05b_trace_tree/prompts.pt over the full layer stack.
+#
+#   MEM=384G ./Scripts/Palma/submit.sh TraceRAG/trace_tree configs/tree-rebuild-cache.yaml
+#
+# One run and no shuffled control: the job only builds the cache.
+extends: default.yaml
+
+trace_tree:
+  keep_layers: [1, 35]
+  rebuild_cache: true
+  lp_anchor: sentence_end
+  last_positions: 1
+  min_activation: 0.1
+  top_k: 10000000
+  min_presence: 0
+  keep_answerable: null
+  runs: 1
+  shuffle_control: false
+  output_path: ${WORK}/thesisOutput/qwen3-4b/05c_trace_tree_rebuild_probe

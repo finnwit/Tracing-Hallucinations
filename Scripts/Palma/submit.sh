@@ -46,6 +46,22 @@ case "$STEP" in
   *)               RES=(--partition=normal --mem=16G --time=01:00:00 --cpus-per-task=2) ;;
 esac
 
+# TIME overrides the step's wall clock; sbatch lets the later option win.
+#   TIME=2-00:00:00 ./Scripts/Palma/submit.sh TraceRAG/forward configs/foo.yaml
+if [ -n "${TIME:-}" ]; then
+  RES+=(--time="$TIME")
+fi
+
+# MEM likewise, e.g. MEM=256G for the decision trees over the full layer stack.
+if [ -n "${MEM:-}" ]; then
+  RES+=(--mem="$MEM")
+fi
+
+# PART likewise; a request larger than a normal node holds has to move partition.
+if [ -n "${PART:-}" ]; then
+  RES+=(--partition="$PART")
+fi
+
 set -x
 sbatch \
   --job-name="$JOB_NAME" \

@@ -1,0 +1,9 @@
+# Window: the sentence-final token (sentence_end, one row per sentence).
+# Stratum: unanswerable prompts. Leaf floor: 40.
+#
+#   MEM=256G ./Scripts/Palma/submit.sh TraceRAG/trace_tree configs/tree-l35-lasttoken-unanswerable-l40.yaml
+extends: tree-nf-lasttoken-unanswerable.yaml
+
+trace_tree:
+  min_samples_leaf: 40
+  output_path: ${WORK}/thesisOutput/qwen3-4b/05c_trace_tree_l35_lasttoken_unanswerable_l40
