@@ -1,0 +1,10 @@
+# Decision rules of the sentence-final-token trees, leaf floor 40.
+#
+#   python Scripts/TraceRAG/extract_rules.py --config configs/rules-lasttoken.yaml
+extends: default.yaml
+
+extract_rules:
+  anchor: sentence_end
+  window: 1
+  tag: lasttoken
+  screen_layers: null

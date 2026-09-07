@@ -256,6 +256,40 @@ trace_tree:
   label_shuffle_seed: 42
 
 
+# --- decision rules of the trees trace_tree reports -----------------------------
+extract_rules:
+  pipeline_path: null       # null = this run's 05b_trace_tree/prompts.pt
+  output_path: null         # null = this run's 05b_trace_tree/rules directory
+  # Anchor, window and layer band of the arm to re-fit; as in trace_tree.
+  anchor: sentence_end
+  window: 1
+  screen_layers: null
+  min_samples_leaf: 40
+  # Names the output files: rules_<tag>_l<leaf>[_L<low>-<high>]_<arm>.json
+  tag: lasttoken
+  runs: 200
+  random_seed: 42
+  max_depth: 5
+  min_activation: 0.1
+  # No pre-screening cut: every column that separates the classes at all is a candidate.
+  top_k: 10000000
+  min_presence: 0
+
+
+# --- decision-rule trees as TikZ figures ----------------------------------------
+tree_tikz:
+  pipeline_path: null       # null = this run's 05b_trace_tree/rules directory
+  labels_path: null         # null = this run's 05b_trace_tree/feature-labels.json (optional)
+  output_path: null         # null = this run's 05b_trace_tree/tikz directory
+  # One figure file per entry. tag is the rules file tag (leaf floor and band included),
+  # title the wording used in the captions.
+  figures:
+    - {tag: lasttoken_l40, title: sentence-final token}
+    - {tag: lp0_l40, title: prompt-final token}
+    - {tag: lp0_l40_L16-28, title: prompt-final token}
+    - {tag: lp9_l40, title: 9 prompt-final tokens}
+
+
 # --- step 5: transcoder activations from a plain forward pass ------------------
 forward:
   pipeline_path: null       # null = this run's 03a target-grounded records

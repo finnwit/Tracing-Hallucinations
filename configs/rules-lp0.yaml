@@ -1,0 +1,10 @@
+# Decision rules of the prompt-final-token trees, leaf floor 40.
+#
+#   python Scripts/TraceRAG/extract_rules.py --config configs/rules-lp0.yaml
+extends: default.yaml
+
+extract_rules:
+  anchor: request_end
+  window: 1
+  tag: lp0
+  screen_layers: null

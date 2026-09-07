@@ -1,0 +1,10 @@
+# Decision rules of the prompt-final-token trees, leaf floor 40, splits confined to layers 16-28.
+#
+#   python Scripts/TraceRAG/extract_rules.py --config configs/rules-lp0-L16-28.yaml
+extends: default.yaml
+
+extract_rules:
+  anchor: request_end
+  window: 1
+  tag: lp0
+  screen_layers: [16, 28]

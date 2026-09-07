@@ -175,6 +175,21 @@ class RunLayout:
         return self.tree_dir / "prompts.pt"
 
     @property
+    def tree_rules(self) -> Path:
+        """Directory of the re-fitted decision rules, one JSON per arm."""
+        return self.tree_dir / "rules"
+
+    @property
+    def tree_labels(self) -> Path:
+        """Feature descriptions keyed by feature name, used to label the tree figures."""
+        return self.tree_dir / "feature-labels.json"
+
+    @property
+    def tree_figures(self) -> Path:
+        """Directory of the TikZ tree figures."""
+        return self.tree_dir / "tikz"
+
+    @property
     def hallucination_features(self) -> Path:
         return self.step_dir("05_forward") / "hallucination-features.pt"
 

@@ -1,0 +1,10 @@
+# Decision rules of the trees over the 9 prompt-final tokens, leaf floor 40.
+#
+#   python Scripts/TraceRAG/extract_rules.py --config configs/rules-lp9.yaml
+extends: default.yaml
+
+extract_rules:
+  anchor: request_end
+  window: 9
+  tag: lp9
+  screen_layers: null
