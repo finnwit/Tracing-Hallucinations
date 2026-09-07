@@ -217,6 +217,10 @@ class RunLayout:
     def fable_results(self) -> Path:
         return self.step_dir("benchmark") / "fable-taxonomy-results.jsonl"
 
+    @property
+    def response_lengths(self) -> Path:
+        return self.root / "analysis" / "response-lengths.csv"
+
     # --- provenance --------------------------------------------------------
 
     def snapshot_config(self) -> Path:

@@ -311,6 +311,13 @@ ragognize_rates:
   pipeline_path: null
   response_keys: [Llama-3.1-8B-Instruct, Mistral-7B-Instruct-v0.3]
 
+# Length and label of every verified response of the model_key model, as a CSV.
+response_lengths:
+  # null = this run's step-2 verified file.
+  pipeline_path: null
+  # null = analysis/response-lengths.csv in the run folder.
+  output_path: null
+
 # --- analysis: next-token distribution at the hallucinated slot -----------------
 inspect_logits:
   # null = this run's step-3 token annotations, the same file attribution reads.
