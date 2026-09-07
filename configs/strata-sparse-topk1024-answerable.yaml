@@ -1,0 +1,12 @@
+# Sparse probes trained and tested within one prompt stratum; the screen re-runs on its training rows.
+#   ./Scripts/Palma/submit.sh TraceRAG/sparse_clf_train configs/strata-sparse-topk1024-answerable.yaml
+# Reads the pooled run's sentence cache; writes its own results and checkpoints.
+extends: palma.yaml
+
+sparse_clf_train:
+  answerable_filter: true
+  cat_left_out: null
+  cache_path: ${WORK}/thesisOutput/qwen3-4b/05a_sparse_clf/sentence-cache.pt
+  rebuild_cache: false
+  output_path: ${WORK}/thesisOutput/qwen3-4b-strata-20260904/05a_sparse_clf/sparse-results-topk1024-answerable.jsonl
+  checkpoint_path: ${WORK}/thesisOutput/qwen3-4b-strata-20260904/05a_sparse_clf/checkpoints-topk1024-answerable

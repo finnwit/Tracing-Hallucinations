@@ -51,14 +51,19 @@ def load_cache(step: Config, paths, model_key: str) -> SentenceCache:
 
 
 def split_masks(
-    cache: SentenceCache, split_names: list[str], cat_left_out: list | None
+    cache: SentenceCache, split_names: list[str], cat_left_out: list | None,
+    answerable_filter: bool | None,
 ) -> dict[str, np.ndarray]:
     """Row masks per split, applying the baseline's leave-category-out rule."""
     split = np.asarray(cache.split)
     category = np.asarray([t.get("category") for t in cache.traits])
+    answerable = np.asarray([bool(t.get("answerable")) for t in cache.traits])
     masks = {}
     for name in split_names:
         mask = split == name
+        # One stratum of the prompt design; None keeps every record.
+        if answerable_filter is not None:
+            mask = mask & (answerable == answerable_filter)
         if cat_left_out:
             held = np.isin(category, list(cat_left_out))
             # Train and validate on everything but the held-out categories, then
@@ -109,7 +114,8 @@ def run_arm(
     random: bool = False,
     cat_left_out: list | None = None,
 ) -> list[dict]:
-    masks = split_masks(cache, step.split_names, cat_left_out)
+    answerable_filter = step.answerable_filter
+    masks = split_masks(cache, step.split_names, cat_left_out, answerable_filter)
     labels = cache.target
 
     y_train = labels[masks["train"]].copy()
@@ -135,6 +141,7 @@ def run_arm(
         "feature_set": "screened",
         "shuffled_labels": shuffle,
         "cat_left_out": cat_left_out,
+        "answerable_filter": answerable_filter,
     }
 
     run_results: list[dict] = []
@@ -297,19 +304,21 @@ def run(cfg: Config, step: Config, layout: RunLayout) -> None:
     all_results = []
     all_results.extend(run_arm(*run_args, False, checkpoint_dir, True))
     all_results.extend(run_arm(*run_args, True, checkpoint_dir))
-    all_results.extend(
-        run_arm(*run_args, False, checkpoint_dir, cat_left_out=step.cat_left_out)
-    )
-    for category in step.cat_left_out:
+    # Without held-out categories the generalisation arms are skipped.
+    if step.cat_left_out:
         all_results.extend(
-            run_arm(
-                *run_args,
-                False,
-                checkpoint_dir,
-                random=False,
-                cat_left_out=[category],
-            )
+            run_arm(*run_args, False, checkpoint_dir, cat_left_out=step.cat_left_out)
         )
+        for category in step.cat_left_out:
+            all_results.extend(
+                run_arm(
+                    *run_args,
+                    False,
+                    checkpoint_dir,
+                    random=False,
+                    cat_left_out=[category],
+                )
+            )
 
     write_jsonl(paths.output_path, all_results)
     print(f"Saved {len(all_results)} comparison results to {paths.output_path}")

@@ -184,6 +184,9 @@ hallurag_clf_train:
   early_stopping_delta: 0.0
   checkpoint_path: null     # directory for best-per-run .pt checkpoints
   cat_left_out: ["POLITICS", "SPORTS"]
+  # Train, validate and test on one stratum of the prompt design:
+  # true = answerable only, false = unanswerable only, null = both.
+  answerable_filter: null
 
 
 # --- step 5a: the same classifier on sparse transcoder features ---------------
@@ -209,6 +212,7 @@ sparse_clf_train:
   early_stopping_delta: 0.0
   checkpoint_path: null     # null = checkpoints next to the results file
   cat_left_out: ["POLITICS", "SPORTS"]
+  answerable_filter: null   # as in hallurag_clf_train
 
 
 # --- step 5b: decision tree over token-level transcoder activations ------------

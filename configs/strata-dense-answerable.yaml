@@ -1,0 +1,14 @@
+# Dense probes trained and tested within one prompt stratum, all eleven feature sets.
+#   ./Scripts/Palma/submit.sh baseline/hallurag_clf_train configs/strata-dense-answerable.yaml
+# cat_left_out is null: crossing the held-out categories with the strata would quarter the training data.
+extends: palma.yaml
+
+run_name: qwen3-4b-strata-20260904
+
+hallurag_clf_train:
+  pipeline_path: ${WORK}/thesisOutput/qwen3-4b/02_verify/verified-resplit-gemini-3-flash-preview-Ragognize-v1.jsonl
+  answerable_filter: true
+  cat_left_out: null
+  internal_state_names: [ activations_layer_50_last_token, activations_layer_100_last_token, layer_50_last_token, layer_100_last_token, activations_layer_50_last_token&layer_50_last_token&activations_layer_100_last_token&layer_100_last_token, layer_50_last_token&layer_100_last_token, layer_50_last_token&activations_layer_50_last_token, layer_50_last_token&activations_layer_100_last_token, layer_100_last_token&activations_layer_50_last_token, layer_100_last_token&activations_layer_100_last_token, activations_layer_50_last_token&activations_layer_100_last_token ]
+  output_path: ${WORK}/thesisOutput/qwen3-4b-strata-20260904/04_baseline_clf/baseline-results-answerable.jsonl
+  checkpoint_path: ${WORK}/thesisOutput/qwen3-4b-strata-20260904/04_baseline_clf/checkpoints-answerable

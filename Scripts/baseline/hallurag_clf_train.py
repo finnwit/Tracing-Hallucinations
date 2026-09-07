@@ -26,7 +26,8 @@ from Scripts.common.paths import load_step, resolve_paths
 from Scripts.verifier import taxonomy_ragognizer as taxonomy
 
 
-def load_data(model_key: str, state_names: str, split_names: list[str], path: Path, cat_left_out: list) -> dict[str, dict]:
+def load_data(model_key: str, state_names: str, split_names: list[str], path: Path, cat_left_out: list,
+              answerable_filter: bool | None) -> dict[str, dict]:
     splits = {name: {"X": [], "y": [], "traits": []} for name in split_names}
     names = [name.strip() for name in state_names.split("&")]
 
@@ -34,6 +35,9 @@ def load_data(model_key: str, state_names: str, split_names: list[str], path: Pa
 
 
     for line in iter_jsonl(path):
+        # One stratum of the prompt design; None keeps every record.
+        if answerable_filter is not None and bool(line["answerable"]) != answerable_filter:
+            continue
         split = line.get("split")
         if b_check_cat and split in ["train", "validation"] and line["category"] in cat_left_out:
             continue
@@ -76,7 +80,8 @@ def load_data(model_key: str, state_names: str, split_names: list[str], path: Pa
 
 def run(cfg, path, states, shuffle, checkpoints, index, random=False, cat_left_out: list= None) -> list[dict]:
     split_names = cfg.hallurag_clf_train.split_names
-    splits = load_data(config_model_key(cfg), states, split_names, path, cat_left_out)
+    answerable_filter = cfg.hallurag_clf_train.answerable_filter
+    splits = load_data(config_model_key(cfg), states, split_names, path, cat_left_out, answerable_filter)
 
     X_train, y_train = splits["train"]["X"], splits["train"]["y"]
     X_val, y_val = splits["validation"]["X"], splits["validation"]["y"]
@@ -112,6 +117,7 @@ def run(cfg, path, states, shuffle, checkpoints, index, random=False, cat_left_o
         "feature_set": states,
         "shuffled_labels": shuffle,
         "cat_left_out": cat_left_out,
+        "answerable_filter": answerable_filter,
     }
     if random:
         for seed in cfg.hallurag_clf_train.random_classifier_seeds:
@@ -228,13 +234,15 @@ def main() -> None:
         run_args = (cfg, pipeline_path, state_names)
         normal = run(*run_args, False, checkpoint_dir, feature_index, feature_index == 0)
         shuffled = run(*run_args, True, checkpoint_dir, feature_index)
-        left_out = run(*run_args, False, checkpoint_dir, feature_index, cat_left_out=step.cat_left_out)
-        for category in step.cat_left_out:
-            left_out_separate.extend(run(*run_args, False, checkpoint_dir, feature_index, random=False, cat_left_out=[category]))
         all_results.extend(normal)
         all_results.extend(shuffled)
-        all_results.extend(left_out)
-        all_results.extend(left_out_separate)
+        # Without held-out categories the generalisation arms are skipped.
+        if step.cat_left_out:
+            left_out = run(*run_args, False, checkpoint_dir, feature_index, cat_left_out=step.cat_left_out)
+            for category in step.cat_left_out:
+                left_out_separate.extend(run(*run_args, False, checkpoint_dir, feature_index, random=False, cat_left_out=[category]))
+            all_results.extend(left_out)
+            all_results.extend(left_out_separate)
 
     write_jsonl(output_path, all_results)
     print(f"Saved {len(all_results)} comparison results to {output_path}")
