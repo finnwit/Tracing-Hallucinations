@@ -39,9 +39,9 @@ gpu = [
     "accelerate>=0.33",
     "huggingface-hub>=0.24",
     "transformer-lens>=2.0",
-    # The portable exporter relies on the v0.5 Graph tensor layout. Pin this
-    # because Palma's pip-based setup does not consume uv.lock.
-    "circuit-tracer==0.5.0",
+    # From git, pinned to a commit that still has the v0.5 Graph tensor layout the portable
+    # exporter relies on. Pinned because Palma's pip-based setup does not consume uv.lock.
+    "circuit-tracer @ git+https://github.com/safety-research/circuit-tracer@8f1e2438df612464e229e44c4a00ff637bf9379b",
 ]
 dev = [
     "pytest>=8.0",
