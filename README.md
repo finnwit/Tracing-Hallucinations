@@ -161,3 +161,14 @@ Scripts/
     template_step.py    copy this when writing a step
     <step>.py       one step per file
 ```
+
+### `Scripts/TraceRAG/` — transcoder features
+
+- `trace_tree.py` — fits the decision-tree arms → `05b_trace_tree/`. Imports torch, scipy and sklearn, so it needs the `gpu` extra.
+- `extract_rules.py` — re-fits an arm's trees under its exact recorded settings
+  and dumps the decision rules as JSON, which `Scripts/figures/tree_tikz.py` draws.
+- `category_control.py` — controls: is the pre-onset arm reading the prompt's topic.
+
+### `Scripts/figures/`
+
+`tree_tikz.py` emits standalone TikZ trees from `extract_rules.py`'s JSON.
