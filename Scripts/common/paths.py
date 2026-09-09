@@ -218,6 +218,21 @@ class RunLayout:
         return path
 
     @property
+    def matched_selection(self) -> Path:
+        """The graphs the analyses read: one row per graph of the matched design."""
+        return self.attribution_dir / "matched-selection.jsonl"
+
+    @property
+    def matched_graphs(self) -> Path:
+        """One <index>-<answerable> folder per graph of the matched design."""
+        return self.attribution_dir / "matched"
+
+    @property
+    def graph_metrics(self) -> Path:
+        """Per-graph metrics read back from the graph.pt files."""
+        return self.attribution_dir / "graph-metrics.jsonl"
+
+    @property
     def human_annotations(self) -> Path:
         return self.step_dir("benchmark") / "human-annotations.jsonl"
 
