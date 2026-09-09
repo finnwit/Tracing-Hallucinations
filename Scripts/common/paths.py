@@ -190,6 +190,11 @@ class RunLayout:
         return self.tree_dir / "tikz"
 
     @property
+    def category_control(self) -> Path:
+        """Summary of the category-only control for the trees."""
+        return self.tree_dir / "category-control-summary.json"
+
+    @property
     def hallucination_features(self) -> Path:
         return self.step_dir("05_forward") / "hallucination-features.pt"
 

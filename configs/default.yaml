@@ -290,6 +290,18 @@ tree_tikz:
     - {tag: lp9_l40, title: 9 prompt-final tokens}
 
 
+# --- category-only control for the prompt-final-token trees ---------------------
+category_control:
+  pipeline_path: null       # null = this run's 05_forward/transcoder-features.jsonl
+  output_path: null         # null = this run's 05b_trace_tree/category-control-summary.json
+  keep_answerable: null     # null = all prompts, true / false = one stratum
+  target_prevalence: 0.0964 # hallucination rate the PR-AUC is adjusted to
+  runs: 200
+  random_seed: 42
+  max_depth: 5
+  min_samples_leaf: 40
+
+
 # --- step 5: transcoder activations from a plain forward pass ------------------
 forward:
   pipeline_path: null       # null = this run's 03a target-grounded records

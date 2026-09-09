@@ -1,0 +1,8 @@
+# Category-only control, answerable prompts only.
+#
+#   python Scripts/TraceRAG/category_control.py --config configs/category-control-answerable.yaml
+extends: default.yaml
+
+category_control:
+  keep_answerable: true
+  output_path: ${WORK}/thesisOutput/qwen3-4b/05c_category_control_lp0_answerable/category-control-summary.json

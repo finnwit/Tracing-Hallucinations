@@ -1,0 +1,7 @@
+# Category-only control, all prompts.
+#
+#   python Scripts/TraceRAG/category_control.py --config configs/category-control-all.yaml
+extends: default.yaml
+
+category_control:
+  keep_answerable: null
