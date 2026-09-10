@@ -1,0 +1,21 @@
+# Frozen attribution parameters of the 60 matched graphs; every leaf config extends this file.
+# No batch_size key: palma.yaml sets 16, restating default.yaml's 256 killed jobs 46670446 and
+# 46670447 at ~139 GiB.
+extends: palma.yaml
+
+circuit_tracing:
+  # Plain target logit, not contrastive.
+  contrastive: false
+  target: null
+  golden_word: null
+
+  # 8192 = 33.8 GB GPU / 101 GB host, 2m56s-4m48s per graph; 16384 needs 10m03s per graph.
+  max_feature_nodes: 8192
+  offload: cpu
+
+  # Only the portable nodes/edges exports are pruned; graph.pt keeps the full graph.
+  node_threshold: 0.8
+  edge_threshold: 0.98
+
+  pipeline_path: null       # null = this run's 03_annotate_tokens output
+  output_path: null         # set in every leaf config

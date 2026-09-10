@@ -233,6 +233,16 @@ class RunLayout:
         return self.attribution_dir / "graph-prompt-candidates.jsonl"
 
     @property
+    def graph_holdout(self) -> Path:
+        """Input: (user_prompt_index, answerable) pairs excluded from the matched design."""
+        return self.attribution_dir / "holdout-ids.csv"
+
+    @property
+    def matched_rule(self) -> Path:
+        """The parameters and pool sizes the matched selection was made with."""
+        return self.attribution_dir / "matched-selection-rule.json"
+
+    @property
     def graph_metrics(self) -> Path:
         """Per-graph metrics read back from the graph.pt files."""
         return self.attribution_dir / "graph-metrics.jsonl"

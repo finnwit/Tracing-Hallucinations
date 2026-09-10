@@ -372,6 +372,20 @@ select_graph_prompts:
   max_prompt_tokens: 700
 
 
+# --- matched selection of the attribution graphs -------------------------------
+select_matched_graphs:
+  pipeline_path: null       # null = this run's 06_circuit_trace/graph-prompt-candidates.jsonl
+  target_grounded_path: null  # null = this run's 03a_target_grounded/target-grounded.jsonl
+  # holdout: (user_prompt_index, answerable) pairs removed before matching
+  holdout_path: null        # null = this run's 06_circuit_trace/holdout-ids.csv
+  output_path: null         # null = 06_circuit_trace/matched-selection.jsonl
+  rule_path: null           # null = 06_circuit_trace/matched-selection-rule.json
+  config_dir: configs       # where the per-graph configs are written
+  per_cell: 15
+  # hallucinated members must have the target at this response token, 0 = the first response token
+  require_token_index: 0
+
+
 # --- per-graph metrics read back from graph.pt ---------------------------------
 graph_metrics:
   pipeline_path: null       # null = this run's 06_circuit_trace/matched-selection.jsonl
