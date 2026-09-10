@@ -228,6 +228,11 @@ class RunLayout:
         return self.attribution_dir / "matched"
 
     @property
+    def graph_candidates(self) -> Path:
+        """Test-split responses the graphs may be built on, with their target slot."""
+        return self.attribution_dir / "graph-prompt-candidates.jsonl"
+
+    @property
     def graph_metrics(self) -> Path:
         """Per-graph metrics read back from the graph.pt files."""
         return self.attribution_dir / "graph-metrics.jsonl"

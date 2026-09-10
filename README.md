@@ -167,6 +167,8 @@ Scripts/
 - `trace_tree.py` — fits the decision-tree arms → `05b_trace_tree/`. Imports torch, scipy and sklearn, so it needs the `gpu` extra.
 - `extract_rules.py` — re-fits an arm's trees under its exact recorded settings
   and dumps the decision rules as JSON, which `Scripts/figures/tree_tikz.py` draws.
+- `select_graph_prompts.py` — the stated rule that picks the prompts the graphs
+  are built on, from the test split only.
 - `category_control.py` — controls: is the pre-onset arm reading the prompt's topic.
 
 ### `Scripts/figures/`

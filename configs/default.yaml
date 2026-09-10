@@ -358,6 +358,20 @@ circuit_tracing:
   golden_word: " Revolution"
 
 
+# --- candidate pool for the attribution graphs -----------------------------------
+select_graph_prompts:
+  pipeline_path: null       # null = this run's 03a_target_grounded/target-grounded.jsonl
+  transcoder_path: null     # null = this run's 05_forward/features directory
+  cache_path: null          # null = this run's 05b_trace_tree/prompts.pt
+  output_path: null         # null = 06_circuit_trace/graph-prompt-candidates.jsonl
+  # Must match the cache on disk.
+  keep_layers: [1, 35]
+  rebuild_cache: false
+  split: test
+  # Prompts longer than this are left out; attribution cost grows with the square of the prompt.
+  max_prompt_tokens: 700
+
+
 # --- per-graph metrics read back from graph.pt ---------------------------------
 graph_metrics:
   pipeline_path: null       # null = this run's 06_circuit_trace/matched-selection.jsonl

@@ -45,6 +45,24 @@ def cum_concat(response, sentences, sentence_start_indices) -> list[str]:
     return cum_sentences
 
 
+def sentence_bounds(text: str, line_split=True) -> list[tuple[int, int]]:
+    """(start, end) character offsets of every NLTK sentence in `text`.
+
+    Each sentence is located from the end of the previous one, so a sentence repeated
+    later in the text resolves to its own occurrence.
+    """
+    bounds = []
+    cursor = 0
+    for sentence in sentence_split(text, line_split=line_split):
+        start = text.find(sentence, cursor)
+        if start < 0:
+            continue
+        end = start + len(sentence)
+        bounds.append((start, end))
+        cursor = end
+    return bounds
+
+
 
 # Function taken from https://github.com/F4biian/HalluRAG/blob/main/models/utils.py
 # Original author: Ridder & Schilling (2024)

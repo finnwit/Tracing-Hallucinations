@@ -44,6 +44,8 @@ case "$STEP" in
   verify|clerp_labels) RES=(--partition=normal --mem=16G --time=08:00:00 --cpus-per-task=4) ;;
   TraceRAG/trace_tree) RES=(--partition=zen4 --mem=48G --time=24:00:00 --cpus-per-task=4) ;;
   TraceRAG/graph_metrics) RES=(--partition=zen4 --mem=128G --time=08:00:00 --cpus-per-task=8) ;;
+  # Reads the 27 GB tree cache, so it needs zen4's memory.
+  TraceRAG/select_graph_prompts) RES=(--partition=zen4 --mem=256G --time=08:00:00 --cpus-per-task=4) ;;
   *)               RES=(--partition=normal --mem=16G --time=01:00:00 --cpus-per-task=2) ;;
 esac
 
