@@ -1,0 +1,14 @@
+# TIME=01:00:00 MEM=128G ./Scripts/Palma/submit.sh circuit_tracing configs/trace-665-answerable-mfn16384.yaml
+#
+# 16384 is twice the study cap. 32768 would ask ~135 GB (palma.yaml records 8192 = 33.8 GB).
+extends: palma.yaml
+
+circuit_tracing:
+  user_prompt_index: 665
+  answerable: true
+  target_token_offset: 0
+  contrastive: false
+  target: null
+  max_feature_nodes: 16384
+  # explicit, so the 8192 graph is not overwritten
+  output_path: ${WORK}/thesisOutput/qwen3-4b/06_circuit_trace/sensitivity-mfn16384/first-token/665-answerable
