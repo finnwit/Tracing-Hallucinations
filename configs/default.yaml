@@ -366,6 +366,16 @@ graph_metrics:
   graph_root: null          # null = 06_circuit_trace/matched
 
 
+# --- structural group statistics over the matched graphs -----------------------
+# Verdict labels are permuted within the answerability stratum; every outcome gets its own
+# raw permutation p.
+graph_stats:
+  pipeline_path: null       # null = 06_circuit_trace/graph-metrics.jsonl
+  output_path: null         # null = 06_circuit_trace/graph-stats.json
+  permutations: 20000
+  seed: 20260910
+
+
 # --- step 6b: does a screened feature actually drive the hallucinated token? ---
 # Builds hallucination graphs together with the two nulls they must be compared
 # against, in one job, so the model is loaded once rather than per graph.

@@ -233,6 +233,11 @@ class RunLayout:
         return self.attribution_dir / "graph-metrics.jsonl"
 
     @property
+    def graph_stats(self) -> Path:
+        """Group statistics of the attribution shares over the matched graphs."""
+        return self.attribution_dir / "graph-stats.json"
+
+    @property
     def human_annotations(self) -> Path:
         return self.step_dir("benchmark") / "human-annotations.jsonl"
 
