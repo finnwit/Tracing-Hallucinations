@@ -253,6 +253,11 @@ class RunLayout:
         return self.attribution_dir / "graph-stats.json"
 
     @property
+    def mass_convergence(self) -> Path:
+        """Cumulative feature influence of the listed graphs."""
+        return self.attribution_dir / "mass-convergence.json"
+
+    @property
     def human_annotations(self) -> Path:
         return self.step_dir("benchmark") / "human-annotations.jsonl"
 

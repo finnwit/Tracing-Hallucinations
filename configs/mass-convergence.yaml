@@ -1,0 +1,10 @@
+# Cumulative feature influence of the 665-answerable graph at the two caps.
+#
+#   python Scripts/TraceRAG/mass_convergence.py --config configs/mass-convergence.yaml
+extends: palma.yaml
+
+mass_convergence:
+  # the first is the 16384-feature rebuild, the second the 8192-feature build of the same prompt
+  graphs:
+    - sensitivity-mfn16384/first-token/665-answerable
+    - 665-answerable
