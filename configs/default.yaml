@@ -215,6 +215,17 @@ sparse_clf_train:
   answerable_filter: null   # as in hallurag_clf_train
 
 
+# --- pooled-trained probes re-scored per answerability stratum ---------------------
+probe_strata_pooled:
+  pipeline_path: null       # null = this run's verified JSONL
+  cache_path: null          # null = this run's 05a_sparse_clf/sentence-cache.pt
+  # Base rate the test PR-AUC of each stratum is restated at.
+  prevalence: 0.0964317310527868
+  # One entry per trained probe family: family, results_path, checkpoint_path, and either
+  # feature_sets (dense) or top_k and min_presence (sparse).
+  runs: []                  # set in the run config
+
+
 # --- step 5b: decision tree over token-level transcoder activations ------------
 trace_tree:
   # The JSONL supplies labels and points to every per-response activation tensor.

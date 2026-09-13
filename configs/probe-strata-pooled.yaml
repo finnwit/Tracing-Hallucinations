@@ -1,0 +1,40 @@
+# Pooled-trained probes scored per answerability stratum (PR-AUC* per stratum).
+#   python Scripts/probe_strata_pooled.py --config configs/probe-strata-pooled.yaml
+extends: palma.yaml
+
+probe_strata_pooled:
+  runs:
+    - family: dense-single
+      results_path: ${WORK}/thesisOutput/qwen3-4b-hallurag-single-states-20260904/04_baseline_clf/baseline-results.jsonl
+      checkpoint_path: ${WORK}/thesisOutput/qwen3-4b-hallurag-single-states-20260904/04_baseline_clf/checkpoints
+      feature_sets:
+        - activations_layer_50_last_token
+        - activations_layer_100_last_token
+        - layer_50_last_token
+        - layer_100_last_token
+    - family: dense-combination
+      results_path: ${WORK}/thesisOutput/qwen3-4b/03b_baseline_clf/baseline-results.jsonl
+      checkpoint_path: ${WORK}/thesisOutput/qwen3-4b/03b_baseline_clf/checkpoints
+      feature_sets:
+        - activations_layer_50_last_token&layer_50_last_token&activations_layer_100_last_token&layer_100_last_token
+        - layer_50_last_token&layer_100_last_token
+        - layer_50_last_token&activations_layer_50_last_token
+        - layer_50_last_token&activations_layer_100_last_token
+        - layer_100_last_token&activations_layer_50_last_token
+        - layer_100_last_token&activations_layer_100_last_token
+        - activations_layer_50_last_token&activations_layer_100_last_token
+    - family: sparse-topk1024
+      results_path: ${WORK}/thesisOutput/qwen3-4b/05a_sparse_clf/sparse-results.jsonl
+      checkpoint_path: ${WORK}/thesisOutput/qwen3-4b/05a_sparse_clf/checkpoints
+      top_k: 1024
+      min_presence: 10
+    - family: sparse-presence-gate
+      results_path: ${WORK}/thesisOutput/qwen3-4b/05a_sparse_clf/sparse-results-all-features.jsonl
+      checkpoint_path: ${WORK}/thesisOutput/qwen3-4b/05a_sparse_clf/checkpoints-all-features
+      top_k: 100000
+      min_presence: 10
+    - family: sparse-no-selection
+      results_path: ${WORK}/thesisOutput/qwen3-4b/05a_sparse_clf/sparse-results-no-screen.jsonl
+      checkpoint_path: ${WORK}/thesisOutput/qwen3-4b/05a_sparse_clf/checkpoints-no-screen
+      top_k: 10000000
+      min_presence: 0
