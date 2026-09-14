@@ -273,6 +273,11 @@ class RunLayout:
         return self.attribution_dir / "foi-stats.json"
 
     @property
+    def foi_edges(self) -> Path:
+        """Edges of the features of interest among the top aggregated edges of each graph."""
+        return self.attribution_dir / "foi-edges.json"
+
+    @property
     def human_annotations(self) -> Path:
         return self.step_dir("benchmark") / "human-annotations.jsonl"
 

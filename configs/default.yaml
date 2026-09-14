@@ -446,6 +446,18 @@ foi_stats:
   seed: 20260910
   graphs_per_verdict: 15
 
+# --- edges of the features of interest in the top aggregated edges per graph ---
+# Per graph the feature x feature edges of the pruned graph are summed over positions per
+# (source, target) pair; the top_k pairs after the first passage heading are kept.
+foi_edges:
+  pipeline_path: null       # null = this run's 06_circuit_trace/features-of-interest.json
+  selection_path: null      # null = 06_circuit_trace/matched-selection.jsonl
+  graph_root: null          # null = 06_circuit_trace/matched
+  output_path: null         # null = 06_circuit_trace/foi-edges.json
+  top_k: 5000
+  node_threshold: 0.8       # same pruning as the graph export
+  edge_threshold: 0.98
+
 
 # --- step 6b: does a screened feature actually drive the hallucinated token? ---
 # Builds hallucination graphs together with the two nulls they must be compared
