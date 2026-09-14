@@ -434,6 +434,18 @@ foi_presence:
   # a feature is present when this fraction of the cumulative influence reaches its best node
   node_threshold: 0.8
 
+# --- presence difference, hallucinated vs grounded, adjusted over the features --
+# Verdict labels are shuffled within the answerability stratum; the maximum |delta| over the
+# features is the null statistic (Westfall-Young). graphs_per_verdict = graphs of one verdict
+# in one stratum.
+foi_stats:
+  pipeline_path: null       # null = 06_circuit_trace/foi-presence.jsonl
+  selection_path: null      # null = 06_circuit_trace/matched-selection.jsonl
+  output_path: null         # null = 06_circuit_trace/foi-stats.json
+  permutations: 20000
+  seed: 20260910
+  graphs_per_verdict: 15
+
 
 # --- step 6b: does a screened feature actually drive the hallucinated token? ---
 # Builds hallucination graphs together with the two nulls they must be compared

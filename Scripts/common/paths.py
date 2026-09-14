@@ -268,6 +268,11 @@ class RunLayout:
         return self.attribution_dir / "foi-presence.jsonl"
 
     @property
+    def foi_stats(self) -> Path:
+        """Presence difference of each feature of interest, hallucinated vs grounded."""
+        return self.attribution_dir / "foi-stats.json"
+
+    @property
     def human_annotations(self) -> Path:
         return self.step_dir("benchmark") / "human-annotations.jsonl"
 
