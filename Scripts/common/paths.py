@@ -263,6 +263,11 @@ class RunLayout:
         return self.attribution_dir / "features-of-interest.json"
 
     @property
+    def foi_presence(self) -> Path:
+        """Presence of each feature of interest in each matched graph."""
+        return self.attribution_dir / "foi-presence.jsonl"
+
+    @property
     def human_annotations(self) -> Path:
         return self.step_dir("benchmark") / "human-annotations.jsonl"
 

@@ -426,6 +426,14 @@ features_of_interest:
   min_selection_frequency: 0.25
   max_rank: 50              # rank in selection-frequency.jsonl
 
+# --- presence of the features of interest in the matched graphs -----------------
+foi_presence:
+  pipeline_path: null       # null = 06_circuit_trace/features-of-interest.json
+  graph_root: null          # null = 06_circuit_trace/matched
+  output_path: null         # null = 06_circuit_trace/foi-presence.jsonl
+  # a feature is present when this fraction of the cumulative influence reaches its best node
+  node_threshold: 0.8
+
 
 # --- step 6b: does a screened feature actually drive the hallucinated token? ---
 # Builds hallucination graphs together with the two nulls they must be compared
