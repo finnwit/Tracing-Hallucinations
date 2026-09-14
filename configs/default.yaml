@@ -419,6 +419,13 @@ mass_convergence:
   output_path: null         # null = 06_circuit_trace/mass-convergence.json
   graphs: []                # graph folders below 06_circuit_trace; set in the run config
 
+# --- features of interest: selection frequency pooled over the tree arms ---------
+features_of_interest:
+  output_path: null         # null = 06_circuit_trace/features-of-interest.json
+  arms: []                  # tree arms to pool, layers 1-35 only; set in the run config
+  min_selection_frequency: 0.25
+  max_rank: 50              # rank in selection-frequency.jsonl
+
 
 # --- step 6b: does a screened feature actually drive the hallucinated token? ---
 # Builds hallucination graphs together with the two nulls they must be compared

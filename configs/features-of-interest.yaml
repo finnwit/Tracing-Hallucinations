@@ -1,0 +1,16 @@
+# Features selected in at least a quarter of the leaf-40 tree runs of one arm.
+#
+#   python Scripts/TraceRAG/features_of_interest.py --config configs/features-of-interest.yaml
+extends: palma.yaml
+
+features_of_interest:
+  arms:
+    - 05c_trace_tree_l35_lasttoken_all_l40
+    - 05c_trace_tree_l35_lasttoken_answerable_l40
+    - 05c_trace_tree_l35_lasttoken_unanswerable_l40
+    - 05c_trace_tree_l35_lp0_all_l40
+    - 05c_trace_tree_l35_lp0_answerable_l40
+    - 05c_trace_tree_l35_lp0_unanswerable_l40
+    - 05c_trace_tree_l35_lp9_all_l40
+    - 05c_trace_tree_l35_lp9_answerable_l40
+    - 05c_trace_tree_l35_lp9_unanswerable_l40

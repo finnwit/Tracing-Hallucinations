@@ -258,6 +258,11 @@ class RunLayout:
         return self.attribution_dir / "mass-convergence.json"
 
     @property
+    def features_of_interest(self) -> Path:
+        """Features selected often enough across the tree arms."""
+        return self.attribution_dir / "features-of-interest.json"
+
+    @property
     def human_annotations(self) -> Path:
         return self.step_dir("benchmark") / "human-annotations.jsonl"
 
