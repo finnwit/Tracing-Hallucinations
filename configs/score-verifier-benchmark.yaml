@@ -1,0 +1,11 @@
+extends: palma.yaml
+
+# Judges scored side by side, in table order. Each entry is the run config of the
+# verify step that judged the benchmark.
+score_verifier_benchmark:
+  runs:
+    - configs/palma.yaml
+    - configs/full-unigpt-gptoss.yaml
+    - configs/full-unigpt-gemma4.yaml
+    - configs/full-unigpt-llama33.yaml
+    - configs/full-unigpt-mistral.yaml

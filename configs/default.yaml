@@ -140,6 +140,13 @@ try_fable_taxonomy:
   max_attempts: 3           # re-asks after a validation error
   api_max_retries: 5        # transport errors, retried with backoff
 
+# --- step 2c: score the judges against the human annotations ------------------
+score_verifier_benchmark:
+  # null scores this config's own run. A list of run-config paths scores several
+  # judges side by side.
+  runs: null
+  annotations_path: null    # null = this run's benchmark human-annotations.jsonl
+
 # --- abstention flag against the hallucination verdict -------------------------
 score_abstention:
   pipeline_path: null       # null = this run's verified records
